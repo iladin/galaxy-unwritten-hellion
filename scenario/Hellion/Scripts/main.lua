@@ -71,6 +71,7 @@ local function action(s,id)
     end
     if store.icarus and store.icarus.outcome=="active" then return end
     if store.mining and store.mining.outcome=="exposed" then return end
+    if store.derelict and store.derelict.outcome=="exposed" then return end
     local damaged=false
     for _,health in pairs(sys) do if health<100 then damaged=true end end
     if damaged and s.kits>=1 then
@@ -207,6 +208,7 @@ local function show()
   local status=("%s | Fuel %.1f | Kits %d | Wrecks %d | Generator %s"):format(s.outcome,s.fuel,s.kits,s.wrecks,s.generator and "ON" or "OFF")
   status=status..(" | Heat %.0f | Priority %s | Reactor %.0f | Cooling %.0f | Life support %.0f | Battery health %.0f"):format(s.heat,s.priority,sys.reactor,sys.cooling,sys.life_support,sys.battery)
   status=status..(" | Bypass %ds"):format(s.bypass)
+  if store.derelict then local d=store.derelict; status=status..(" | Derelict %s: stability %d, caches %d"):format(d.outcome,d.stability,d.caches) end
   local set={oxygen={value=s.oxygen},battery={value=s.battery},hull={value=s.hull},status={text=status}}
   if not game.panel_set{id="hellion",set=set} then
     game.panel{id="hellion",title="Emergency life support",anchor="top_right",x=24,y=370,width=300,content={
@@ -236,10 +238,67 @@ local function controls()
       action(store.hellion,ev.id); show()
     end}
 end
+-- Opt-in expedition: native salvage events establish the wreck location.
+local function derelict_controls()
+  local s=store.derelict
+  game.window{id="derelict_controls",title="Derelict expedition",width=440,pause=false,content={
+    {type="text",text="Arm an expedition, then open a native salvage container while undocked. Recover up to three caches before collapse. Fly 3 km clear to secure the cargo."},
+    {type="text",text=s and (s.outcome.." | Stability "..s.stability.." | Caches "..s.caches) or "No expedition armed"},
+    {type="button",id="arm",text="Arm expedition"},
+    {type="button",id="close",text="Close"}},
+    on_action=function(ev)
+      if ev.id=="close" then game.window_close("derelict_controls"); return end
+      local old=store.derelict
+      if ev.id=="arm" and (not old or old.outcome=="escaped" or old.outcome=="failed") then
+        store.derelict={outcome="armed",stability=100,caches=0}
+        game.message("DERELICT: locate a wreck and open a salvage container.","mission")
+      end
+    end}
+end
+local function derelict_salvage(ev)
+  local s=store.derelict
+  if not s or (s.outcome~="armed" and s.outcome~="exposed") or ev.loot~=false then return false end
+  local p=game.ship_info("player")
+  if not p or not p.live or p.docked_at then return true end
+  if s.outcome=="armed" then
+    s.outcome="exposed"; s.sector=p.sector; s.x=p.x; s.y=p.y; s.z=p.z or 0
+  end
+  if p.sector~=s.sector or (p.x-s.x)^2+(p.y-s.y)^2+((p.z or 0)-s.z)^2>=9 then return true end
+  if s.caches<3 then
+    s.caches=s.caches+1; s.stability=math.max(0,s.stability-12)
+    game.message("DERELICT: cache secured temporarily. Retreat 3 km to keep supplies.","mission")
+  end
+  return true
+end
+local function derelict_tick()
+  local s=store.derelict
+  if not s or s.outcome~="exposed" then return end
+  local p=game.ship_info("player")
+  if not p or not p.live then return end
+  if s.stability>0 and (p.sector~=s.sector or (p.x-s.x)^2+(p.y-s.y)^2+((p.z or 0)-s.z)^2>=9) then
+    s.outcome="escaped"
+    local ship=store.hellion
+    ship.kits=ship.kits+s.caches; ship.fuel=math.min(30,ship.fuel+s.caches*4)
+    game.message("DERELICT: escape confirmed. Repair supplies recovered.","mission")
+    return
+  end
+  s.stability=math.max(0,s.stability-2)
+  environmental_damage("dust",(100-s.stability)/100)
+  if s.stability<=35 and not s.warned then
+    s.warned=true; game.message("DERELICT: structural collapse imminent. Retreat now.","mission")
+  end
+  if s.stability==0 then
+    s.outcome="failed"; s.caches=0
+    local ship=store.hellion
+    ship.hull=clamp(ship.hull-20)
+    game.message("DERELICT: collapse. Cargo lost; hull damaged.","mission")
+  end
+end
 game.on("start",function()
   if not store.hellion then store.hellion=fresh(); game.message("Emergency Awakening: Ctrl+H opens engineering controls.","mission") end
   game.hotkey{key="Ctrl+H",id="hellion_controls",text="Emergency engineering",on_press=controls}
   game.hotkey{key="Ctrl+I",id="icarus_controls",text="Icarus expedition",on_press=icarus_controls}
+  game.hotkey{key="Ctrl+D",id="derelict_controls",text="Derelict expedition",on_press=derelict_controls}
   local s=store.hellion
   if not s.wrecks_spawned then
     s.wrecks_spawned=0
@@ -251,9 +310,11 @@ game.on("start",function()
   show()
 end)
 game.on("salvaged",function(ev)
+  if derelict_salvage(ev) then show(); return end
   if ev.loot==false and store.hellion then action(store.hellion,"salvage_event"); show() end
 end)
 game.every(1,function()
+  derelict_tick()
   icarus_tick()
   icarus_show()
   local s=store.hellion

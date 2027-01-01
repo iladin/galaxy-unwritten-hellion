@@ -16,7 +16,7 @@ game={
  message=function() end,
  panel_set=function(t) assert((t.id=='hellion_mining' and t.set.dust) or ((t.id=='hellion' or t.id=='icarus') and t.set.oxygen)); return false end,
  panel=function() end,
- hotkey=function(t) if t.id=='icarus_controls' then icarus=t.on_press else open=t.on_press end end,
+ hotkey=function(t) if t.id=='icarus_controls' then icarus=t.on_press elseif t.id=='derelict_controls' then derelict=t.on_press else open=t.on_press end end,
  window=function(t) assert(t.pause==false); click=t.on_action end,
  window_set=function(t) assert(t.id=='icarus_controls' and t.set.status); return true end,
  window_close=function() end,
@@ -99,3 +99,17 @@ docked=7; click{id="station_service"}
 assert(s.kits==0 and s.systems.cooling==45 and s.systems.life_support==35 and s.bypass==0)
 click{id="station_service"}; assert(s.systems.cooling==45)
 print("Emergency shutdown, bypass and docked maintenance passed")
+
+store={}; docked=nil; px=0; start(); s=store.hellion; s.outcome="rescued"
+derelict(); click{id="arm"}; salvaged{loot=false}; salvaged{loot=false}
+local d=store.derelict
+assert(d.caches==2 and d.stability==76 and s.kits==1)
+tick(); assert(d.stability==74 and s.systems.life_support<100)
+start(); assert(store.derelict==d)
+px=3; tick(); assert(d.outcome=="escaped" and s.kits==3 and s.fuel==12)
+tick(); assert(s.kits==3)
+px=0; derelict(); click{id="arm"}; salvaged{loot=false}
+d=store.derelict; d.stability=2; tick()
+assert(d.outcome=="failed" and d.caches==0 and s.hull==10 and s.kits==3)
+tick(); assert(s.hull==10)
+print("Derelict salvage, escape, collapse and persistence passed")
