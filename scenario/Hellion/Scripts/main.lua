@@ -188,3 +188,54 @@ game.every(1,function()
     else game.message("Life support failed. Emergency Awakening lost.","mission") end
   end
 end)
+
+-- Mining exposure is driven by actual mining events and native ship movement.
+local function mining_show()
+  local s=store.mining
+  if not s then return end
+  local status=("%s | Dust %.0f%% | Retreat %.1f / 3 km | Ore %d"):format(s.outcome,s.dust,s.distance or 0,s.ore)
+  local set={dust={value=s.dust},status={text=status}}
+  if not game.panel_set{id="hellion_mining",set=set} then
+    game.panel{id="hellion_mining",title="Mining exposure",anchor="bottom_left",x=20,y=120,width=300,content={
+      {type="bar",id="dust",text="Abrasive dust",value=s.dust,max=100},
+      {type="text",id="status",text=status}}}
+  end
+end
+game.on("mined",function(ev)
+  local p=game.ship_info("player")
+  if not p or not p.live or p.docked_at then return end
+  local s=store.mining
+  if not s or s.outcome=="clear" then
+    s={sector=p.sector,x=p.x,y=p.y,z=p.z or 0,dust=0,ore=0,distance=0,outcome="exposed"}
+    store.mining=s
+    game.message("MINING: abrasive debris accumulating. Keep an escape route clear.","mission")
+  end
+  if s.outcome~="exposed" then return end
+  s.ore=s.ore+math.max(0,ev.amount or 0)
+  s.dust=clamp(s.dust+math.min(30,5+math.max(0,ev.amount or 0)*2))
+  s.sector=p.sector; s.x=p.x; s.y=p.y; s.z=p.z or 0
+  mining_show()
+end)
+game.every(1,function()
+  local s=store.mining
+  if not s or s.outcome~="exposed" then return end
+  local p=game.ship_info("player")
+  if not p then return end
+  if p.sector~=s.sector or p.docked_at then s.distance=3
+  else s.distance=math.sqrt((p.x-s.x)^2+(p.y-s.y)^2+((p.z or 0)-s.z)^2) end
+  if s.distance>=3 then
+    s.dust=clamp(s.dust-8)
+    if s.dust==0 then s.outcome="clear"; game.message("MINING: clear of debris. Systems stabilized.","mission") end
+  else
+    s.dust=clamp(s.dust+1)
+    if s.dust>=65 and not s.warned then
+      s.warned=true; game.message("MINING: critical dust exposure. Stop mining and fly 3 km clear.","mission")
+    end
+    if s.dust>=100 then
+      s.outcome="failed"
+      game.message("MINING: life support overwhelmed. Mining expedition failed.","mission")
+      if store.hellion and store.hellion.outcome=="active" then store.hellion.oxygen=math.max(0,store.hellion.oxygen-25) end
+    end
+  end
+  mining_show()
+end)

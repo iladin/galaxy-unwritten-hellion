@@ -1,4 +1,6 @@
-local start,tick,open,click,salvaged,icarus
+local start,tick,open,click,salvaged,icarus,mined
+local timers={}
+local px=0
 local spawned=0
 local docked=nil
 local range=10
@@ -6,13 +8,13 @@ local victories=0
 store={}
 game={
  stations=function() return {{id=7,name="Test station",alive=true,sector=1}} end,
- ship_info=function() return {sector=1,docked_at=docked} end,
+ ship_info=function() return {sector=1,docked_at=docked,live=true,x=px,y=0,z=0} end,
  distance=function() return {km=range} end,
- on=function(event,fn) if event=="start" then start=fn elseif event=="salvaged" then salvaged=fn end end,
+ on=function(event,fn) if event=="start" then start=fn elseif event=="salvaged" then salvaged=fn elseif event=="mined" then mined=fn end end,
  spawn_wreck=function(t) assert(t.near=="player"); spawned=spawned+1; return true end,
- every=function(n,fn) assert(n==1); tick=fn end,
+ every=function(n,fn) assert(n==1); timers[#timers+1]=fn; tick=function() for _,f in ipairs(timers) do f() end end end,
  message=function() end,
- panel_set=function(t) assert((t.id=='hellion' or t.id=='icarus') and t.set.oxygen); return false end,
+ panel_set=function(t) assert((t.id=='hellion_mining' and t.set.dust) or ((t.id=='hellion' or t.id=='icarus') and t.set.oxygen)); return false end,
  panel=function() end,
  hotkey=function(t) if t.id=='icarus_controls' then icarus=t.on_press else open=t.on_press end end,
  window=function(t) assert(t.pause==false); click=t.on_action end,
@@ -46,3 +48,11 @@ range=5; tick(); assert(i.outcome=="rescued")
 store={}; start(); icarus(); i=store.icarus; i.seconds=119; i.heat=99; docked=7; range=0; tick(); assert(i.outcome=="lost" and i.warning=="critical")
 start(); assert(store.icarus==i)
 print("Icarus orbital hazard tests passed")
+
+store={}; docked=nil; px=0; start()
+mined{ware="ore",amount=5}; assert(store.mining.dust==15)
+tick(); assert(store.mining.dust==16)
+px=3; tick(); tick(); assert(store.mining.outcome=="clear")
+px=0; mined{ware="ore",amount=5}; store.mining.dust=99; tick()
+assert(store.mining.outcome=="failed")
+print("Mining exposure and physical retreat tests passed")
