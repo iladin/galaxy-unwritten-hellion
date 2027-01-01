@@ -3,19 +3,45 @@ local function fresh()
   return {oxygen=45,battery=25,fuel=4,hull=30,kits=1,wrecks=2,generator=true,outcome="active",seconds=0}
 end
 local function clamp(n) return math.max(0,math.min(100,n)) end
+local function engineering(s)
+  if not s.systems then s.systems={reactor=100,cooling=100,life_support=100,battery=100} end
+  s.heat=s.heat or 0
+  s.priority=s.priority or "life_support"
+  return s.systems
+end
 local function advance(s)
   if s.outcome ~= "active" then return end
   local burn = s.generator and math.min(s.fuel,0.1) or 0
   s.fuel = math.max(0,s.fuel-burn)
-  s.battery = clamp(s.battery+burn*20-1)
-  s.oxygen = clamp(s.oxygen+(s.battery>0 and 0.4 or 0)-0.2-(100-s.hull)*0.01)
+  local sys=engineering(s)
+  local available=math.min(sys.battery,s.battery+burn*20*sys.reactor/100)
+  local life,cool=0,0
+  if s.priority=="cooling" then
+    cool=math.min(0.6,available); life=math.min(0.4,available-cool)
+  else
+    life=math.min(0.6,available); cool=math.min(0.4,available-life)
+  end
+  s.battery=clamp(available-life-cool)
+  s.heat=clamp(s.heat+burn*8+0.2-cool*3*sys.cooling/100)
+  if s.heat>=70 then
+    sys.reactor=clamp(sys.reactor-1)
+    sys.cooling=clamp(sys.cooling-0.5)
+    sys.life_support=clamp(sys.life_support-0.5)
+    sys.battery=clamp(sys.battery-0.25)
+  end
+  s.oxygen=clamp(s.oxygen+life/0.6*0.4*sys.life_support/100-0.2-(100-s.hull)*0.01)
   s.seconds = s.seconds+1
   if s.oxygen<=0 or s.hull<=0 then s.outcome="lost"
   elseif s.hull>=90 and s.oxygen>=20 and s.battery>=20 then s.outcome="rescued" end
 end
 local function action(s,id)
   if s.outcome~="active" then return end
-  if id=="repair" and s.kits>0 and s.hull<100 then
+  local sys=engineering(s)
+  local target=id:match("^fix_(.+)$")
+  if target and sys[target] and sys[target]<100 and s.kits>0 then
+    sys[target]=clamp(sys[target]+35); s.kits=s.kits-1
+  elseif id=="priority" then s.priority=s.priority=="cooling" and "life_support" or "cooling"
+  elseif id=="repair" and s.kits>0 and s.hull<100 then
     s.hull=clamp(s.hull+20); s.kits=s.kits-1
   elseif id=="salvage_event" and s.wrecks>0 then
     s.wrecks=s.wrecks-1; s.kits=s.kits+1; s.fuel=math.min(30,s.fuel+8)
@@ -136,7 +162,9 @@ end
 local function show()
   local s=store.hellion
   if not s then return end
+  local sys=engineering(s)
   local status=("%s | Fuel %.1f | Kits %d | Wrecks %d | Generator %s"):format(s.outcome,s.fuel,s.kits,s.wrecks,s.generator and "ON" or "OFF")
+  status=status..(" | Heat %.0f | Priority %s | Reactor %.0f | Cooling %.0f | Life support %.0f | Battery health %.0f"):format(s.heat,s.priority,sys.reactor,sys.cooling,sys.life_support,sys.battery)
   local set={oxygen={value=s.oxygen},battery={value=s.battery},hull={value=s.hull},status={text=status}}
   if not game.panel_set{id="hellion",set=set} then
     game.panel{id="hellion",title="Emergency life support",anchor="top_right",x=24,y=370,width=300,content={
@@ -152,10 +180,15 @@ local function controls()
     {type="button",id="repair",text="Use repair kit"},
     {type="text",text="Fly to nearby wrecks and open salvage containers to recover supplies."},
     {type="button",id="generator",text="Toggle generator"},
+    {type="button",id="priority",text="Switch power priority: oxygen / cooling"},
+    {type="button",id="fix_reactor",text="Repair reactor (1 kit)"},
+    {type="button",id="fix_cooling",text="Repair cooling (1 kit)"},
+    {type="button",id="fix_life_support",text="Repair life support (1 kit)"},
+    {type="button",id="fix_battery",text="Repair battery (1 kit)"},
     {type="button",id="close",text="Back to flying"}},
     on_action=function(ev)
       if ev.id=="close" then game.window_close("hellion_controls"); return end
-      if ev.id=="repair" or ev.id=="generator" then action(store.hellion,ev.id); show() end
+      action(store.hellion,ev.id); show()
     end}
 end
 game.on("start",function()
