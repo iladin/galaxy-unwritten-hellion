@@ -2,8 +2,13 @@
 
 An independent survival expansion prototype inspired by [OpenHellion](https://github.com/OpenHellion/OpenHellion). Not affiliated with either game. No upstream code or assets are included.
 
-## Prototype 0.1
-A deterministic ship survival simulator: oxygen, battery, fuel, hull integrity, leaks, emergency repair and generator management. This is a standalone simulation, not yet an installable Galaxy Unwritten mod.
+[Project website](https://iladin.github.io/galaxy-unwritten-hellion/) · [Native scenario](scenario/README.md) · [CI builds](https://github.com/iladin/galaxy-unwritten-hellion/actions)
+
+## Native scenario candidate
+Emergency Awakening, Icarus, mining exposure, persistent subsystem damage and field maintenance are implemented in Lua. Native compatibility remains experimental.
+
+## Standalone Python prototype 0.1
+A deterministic ship survival simulator: oxygen, battery, fuel, hull integrity, leaks, emergency repair and generator management. This Python component is a standalone simulation, separate from the experimental Lua scenario.
 
 Run with Python 3.11+: `python -m hellion`. Test with `python -m unittest discover -s tests -v`.
 
