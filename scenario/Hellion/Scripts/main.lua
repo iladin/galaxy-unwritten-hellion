@@ -33,13 +33,27 @@ end
 local function icarus_start()
   if store.icarus then return end
   store.icarus={seconds=60,heat=0,power=100,oxygen=100,samples=0,attached=false,outcome="active",warning="safe"}
-  game.message("Icarus: rendezvous simulation. Ctrl+I opens mission controls. Recover 12 data samples and detach before systems fail.","mission")
+  local stations=game.stations{limit=20}
+  local player=game.ship_info("player")
+  for _,station in ipairs(stations) do
+    if station.alive and player and station.sector==player.sector and station.id~=player.docked_at then
+      store.icarus.station=station.id
+      store.icarus.station_name=station.name
+      break
+    end
+  end
+  if not store.icarus.station then
+    store.icarus=nil
+    game.message("Icarus: no suitable station in this sector. Travel to a populated sector and retry.","mission")
+    return
+  end
+  game.message("Icarus: rendezvous with "..store.icarus.station_name..". Ctrl+I opens mission controls. Recover 12 data samples and detach before systems fail.","mission")
 end
 local function icarus_status()
   local s=store.icarus
   if not s then return "Icarus not started" end
   local r,eta=orbit(s.seconds)
-  return ("%s | Altitude %.2f R | Periapsis %ds | Heat %.0f | Power %.0f | O2 %.0f | Data %d/12 | %s"):format(s.outcome,r-1,eta,s.heat,s.power,s.oxygen,s.samples,s.attached and "ATTACHED" or "FREE")
+  return ((s.station_name or "Test fixture").." | Range "..(s.distance and ("%.1f km"):format(s.distance) or "unknown").." | "..("%s | Altitude %.2f R | Periapsis %ds | Heat %.0f | Power %.0f | O2 %.0f | Data %d/12 | %s"):format(s.outcome,r-1,eta,s.heat,s.power,s.oxygen,s.samples,s.attached and "ATTACHED" or "FREE"))
 end
 local function icarus_show()
   local s=store.icarus
@@ -60,6 +74,17 @@ end
 local function icarus_tick()
   local s=store.icarus
   if not s or s.outcome~="active" then return end
+  if s.station then
+    local p=game.ship_info("player")
+    s.attached=p~=nil and p.docked_at==s.station
+    local distance=game.distance({station=s.station})
+    s.distance=distance and distance.km or nil
+    if not s.attached and s.samples>=12 and s.distance and s.distance>=5 then
+      s.outcome="rescued"
+      game.message("ICARUS: safe separation achieved. Expedition survived.","mission")
+      return
+    end
+  end
   s.seconds=s.seconds+1
   local r,eta=orbit(s.seconds)
   local danger=math.max(0,1-r/3)
@@ -86,17 +111,17 @@ local function icarus_tick()
 end
 local function icarus_controls()
   icarus_start()
+  if not store.icarus then return end
   icarus_show()
   game.window{id="icarus_controls",title="Icarus Station: Periapsis",width=480,pause=false,content={
     {type="text",id="status",text=icarus_status()},
-    {type="text",text="Simulated orbit. Attach to recover data; detach to cool and replenish reserves. Watch the live orbital telemetry."},
-    {type="button",id="attach",text="Attach to station"},
-    {type="button",id="detach",text="Emergency departure"},
+    {type="text",text="Fly to the named station and dock using native controls. Recover data, undock and fly at least 5 km away. Thermal exposure is simulated."},
     {type="button",id="close",text="Close"}},
     on_action=function(ev)
       local s=store.icarus
       if ev.id=="close" then game.window_close("icarus_controls"); return end
       if s.outcome~="active" then return end
+      if s.station then return end
       if ev.id=="attach" then s.attached=true
       elseif ev.id=="detach" then
         s.attached=false

@@ -7,3 +7,5 @@ CI checks Lua with a mocked game API and produces a candidate ZIP. Neither the s
 ## Icarus Station: Periapsis
 
 Ctrl+I starts an optional persistent environmental encounter. A 120-second simulated Keplerian orbit drives proximity warnings and thermal load; attaching recovers data while consuming reserves. Depart with 12 samples to survive. No enemies are required. This is a scenario-local prototype: no native orbital motion, physical docking, planetary rendering or sound is implemented. The flight HUD and open control window receive live telemetry each game second. Mock tests cover recovery, critical exposure and persistence.
+
+Icarus now selects a real nearby station in the player's sector. Native docking determines exposure and data recovery; native undocking and at least 5 km separation are required to finish. The station is an existing world object, not a newly spawned orbiting station. The thermal hazard and orbital phase remain simulated. No native hull damage is claimed.
