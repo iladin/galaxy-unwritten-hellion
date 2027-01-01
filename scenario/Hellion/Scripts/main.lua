@@ -41,6 +41,22 @@ local function icarus_status()
   local r,eta=orbit(s.seconds)
   return ("%s | Altitude %.2f R | Periapsis %ds | Heat %.0f | Power %.0f | O2 %.0f | Data %d/12 | %s"):format(s.outcome,r-1,eta,s.heat,s.power,s.oxygen,s.samples,s.attached and "ATTACHED" or "FREE")
 end
+local function icarus_show()
+  local s=store.icarus
+  if not s then return end
+  local r,eta=orbit(s.seconds)
+  local status=icarus_status()
+  local set={status={text=status},heat={value=s.heat},power={value=s.power},oxygen={value=s.oxygen},warning={text=s.warning:upper().." | Periapsis in "..eta.."s"}}
+  if not game.panel_set{id="icarus",set=set} then
+    game.panel{id="icarus",title="Icarus orbital telemetry",anchor="top_left",x=20,y=200,width=340,content={
+      {type="text",id="warning",text=set.warning.text},
+      {type="bar",id="heat",text="Thermal load",value=s.heat,max=100},
+      {type="bar",id="power",text="Power",value=s.power,max=100},
+      {type="bar",id="oxygen",text="Oxygen",value=s.oxygen,max=100},
+      {type="text",id="status",text=status}}}
+  end
+  game.window_set{id="icarus_controls",set={status={text=status}}}
+end
 local function icarus_tick()
   local s=store.icarus
   if not s or s.outcome~="active" then return end
@@ -70,9 +86,10 @@ local function icarus_tick()
 end
 local function icarus_controls()
   icarus_start()
+  icarus_show()
   game.window{id="icarus_controls",title="Icarus Station: Periapsis",width=480,pause=false,content={
-    {type="text",text=icarus_status()},
-    {type="text",text="Simulated orbit. Attach to recover data; detach to cool and replenish reserves. Reopen for updated telemetry."},
+    {type="text",id="status",text=icarus_status()},
+    {type="text",text="Simulated orbit. Attach to recover data; detach to cool and replenish reserves. Watch the live orbital telemetry."},
     {type="button",id="attach",text="Attach to station"},
     {type="button",id="detach",text="Emergency departure"},
     {type="button",id="close",text="Close"}},
@@ -85,7 +102,7 @@ local function icarus_controls()
         s.attached=false
         if s.samples>=12 then s.outcome="rescued"; game.message("ICARUS: data recovered. Expedition survived.","mission") end
       end
-      game.message(icarus_status(),"log")
+      icarus_show()
     end}
 end
 
@@ -133,6 +150,7 @@ game.on("salvaged",function(ev)
 end)
 game.every(1,function()
   icarus_tick()
+  icarus_show()
   local s=store.hellion
   if not s then return end
   local before=s.outcome

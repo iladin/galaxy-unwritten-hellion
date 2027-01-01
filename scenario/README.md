@@ -6,4 +6,4 @@ CI checks Lua with a mocked game API and produces a candidate ZIP. Neither the s
 
 ## Icarus Station: Periapsis
 
-Ctrl+I starts an optional persistent environmental encounter. A 120-second simulated Keplerian orbit drives proximity warnings and thermal load; attaching recovers data while consuming reserves. Depart with 12 samples to survive. No enemies are required. This is a scenario-local prototype: no native orbital motion, physical docking, planetary rendering or sound is implemented. The controls show a telemetry snapshot; reopen for updates. Mock tests cover recovery, critical exposure and persistence.
+Ctrl+I starts an optional persistent environmental encounter. A 120-second simulated Keplerian orbit drives proximity warnings and thermal load; attaching recovers data while consuming reserves. Depart with 12 samples to survive. No enemies are required. This is a scenario-local prototype: no native orbital motion, physical docking, planetary rendering or sound is implemented. The flight HUD and open control window receive live telemetry each game second. Mock tests cover recovery, critical exposure and persistence.

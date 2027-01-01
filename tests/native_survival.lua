@@ -7,10 +7,11 @@ game={
  spawn_wreck=function(t) assert(t.near=="player"); spawned=spawned+1; return true end,
  every=function(n,fn) assert(n==1); tick=fn end,
  message=function() end,
- panel_set=function(t) assert(t.id=='hellion' and t.set.oxygen); return false end,
+ panel_set=function(t) assert((t.id=='hellion' or t.id=='icarus') and t.set.oxygen); return false end,
  panel=function() end,
  hotkey=function(t) if t.id=='icarus_controls' then icarus=t.on_press else open=t.on_press end end,
  window=function(t) assert(t.pause==false); click=t.on_action end,
+ window_set=function(t) assert(t.id=='icarus_controls' and t.set.status); return true end,
  window_close=function() end,
  victory=function() victories=victories+1 end
 }
