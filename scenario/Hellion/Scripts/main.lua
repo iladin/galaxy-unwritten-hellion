@@ -26,7 +26,7 @@ local function show()
   if not s then return end
   local status=("%s | Fuel %.1f | Kits %d | Wrecks %d | Generator %s"):format(s.outcome,s.fuel,s.kits,s.wrecks,s.generator and "ON" or "OFF")
   local set={oxygen={value=s.oxygen},battery={value=s.battery},hull={value=s.hull},status={text=status}}
-  if not game.panel_set("hellion",set) then
+  if not game.panel_set{id="hellion",set=set} then
     game.panel{id="hellion",title="Emergency life support",anchor="top_right",x=24,y=370,width=300,content={
       {type="bar",id="oxygen",text="Oxygen",value=s.oxygen,max=100},
       {type="bar",id="battery",text="Battery",value=s.battery,max=100},
@@ -35,7 +35,7 @@ local function show()
   end
 end
 local function controls()
-  game.window{id="hellion_controls",title="Emergency engineering",width=420,content={
+  game.window{id="hellion_controls",title="Emergency engineering",width=420,pause=false,content={
     {type="text",text="Repair the hull, recover emergency caches, and manage generator fuel."},
     {type="button",id="repair",text="Use repair kit"},
     {type="button",id="salvage",text="Recover nearby salvage cache"},
