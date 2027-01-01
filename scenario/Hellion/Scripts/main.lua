@@ -79,7 +79,7 @@ local function icarus_tick()
     s.attached=p~=nil and p.docked_at==s.station
     local distance=game.distance({station=s.station})
     s.distance=distance and distance.km or nil
-    if not s.attached and s.samples>=12 and s.distance and s.distance>=5 then
+    if not s.attached and s.samples>=12 and s.periapsis_seen and s.distance and s.distance>=5 then
       s.outcome="rescued"
       game.message("ICARUS: safe separation achieved. Expedition survived.","mission")
       return
@@ -95,15 +95,17 @@ local function icarus_tick()
     elseif warning=="approach" then game.message("ICARUS: planetary proximity warning.","mission")
     else game.message("ICARUS: clear of thermal danger zone.","mission") end
   end
+  local exposure=s.attached and 1 or (s.distance and math.max(0,1-s.distance/5) or 0)
+  if s.attached and warning=="critical" then s.periapsis_seen=true end
   if s.attached then
     s.heat=clamp(s.heat+danger*12-0.6)
     s.power=clamp(s.power-0.35-danger*3)
     s.oxygen=clamp(s.oxygen-0.45)
     if s.power>0 and s.heat<80 then s.samples=math.min(12,s.samples+1) end
   else
-    s.heat=clamp(s.heat-2)
-    s.power=clamp(s.power+0.4)
-    s.oxygen=clamp(s.oxygen+0.5)
+    s.heat=clamp(s.heat-2+danger*12*exposure)
+    s.power=clamp(s.power+0.4-danger*3*exposure)
+    s.oxygen=clamp(s.oxygen+0.5-exposure*0.95)
   end
   if s.heat>=100 or s.power<=0 or s.oxygen<=0 then
     s.outcome="lost"; game.message("ICARUS: expedition lost to environmental exposure.","mission")
@@ -115,7 +117,7 @@ local function icarus_controls()
   icarus_show()
   game.window{id="icarus_controls",title="Icarus Station: Periapsis",width=480,pause=false,content={
     {type="text",id="status",text=icarus_status()},
-    {type="text",text="Fly to the named station and dock using native controls. Recover data, undock and fly at least 5 km away. Thermal exposure is simulated."},
+    {type="text",text="Fly to the named station and dock using native controls. Recover data and witness critical periapsis while docked, then undock and fly at least 5 km away. Heat persists inside the exclusion zone. Thermal exposure is simulated."},
     {type="button",id="close",text="Close"}},
     on_action=function(ev)
       local s=store.icarus
@@ -179,6 +181,7 @@ game.every(1,function()
   local s=store.hellion
   if not s then return end
   local before=s.outcome
+  if store.icarus and store.icarus.outcome=="active" then show(); return end
   advance(s); show()
   if before~=s.outcome then
     if s.outcome=="rescued" then game.victory("Life support stabilized. You survived Emergency Awakening.")

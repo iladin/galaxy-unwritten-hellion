@@ -39,7 +39,10 @@ print("Native Lua mock survival tests passed")
 store={}; start(); icarus(); local i=store.icarus
 assert(i.seconds==60 and i.outcome=="active")
 docked=7; range=0; for n=1,12 do tick() end
-assert(i.samples==12); docked=nil; range=1; tick(); assert(i.outcome=="active"); range=5; tick(); assert(i.outcome=="rescued")
+assert(i.samples==12); docked=nil; range=5; tick(); assert(i.outcome=="active")
+i.seconds=119; docked=7; range=0; tick(); assert(i.periapsis_seen)
+docked=nil; range=1; local heat=i.heat; tick(); assert(i.outcome=="active" and i.heat>heat)
+range=5; tick(); assert(i.outcome=="rescued")
 store={}; start(); icarus(); i=store.icarus; i.seconds=119; i.heat=99; docked=7; range=0; tick(); assert(i.outcome=="lost" and i.warning=="critical")
 start(); assert(store.icarus==i)
 print("Icarus orbital hazard tests passed")
