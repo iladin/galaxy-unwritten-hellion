@@ -1,0 +1,32 @@
+{
+  "id": "iladin.hellion",
+  "name": "Hellion: Emergency Awakening",
+  "version": "0.2.0",
+  "author": "Daniel",
+  "description": "Restore a failing spacecraft before life support runs out.",
+  "format": 2,
+  "game_version": "1.1.0",
+  "tags": [
+    "Scenario",
+    "Scripts"
+  ],
+  "modes": [
+    "sandbox"
+  ],
+  "kind": "scenario",
+  "scenario": {
+    "title": [
+      "EMERGENCY",
+      "AWAKENING"
+    ],
+    "tagline": "Every breath counts.",
+    "goal": "Restore hull, oxygen and power.",
+    "credits": "Independent survival scenario",
+    "missions": true,
+    "new_game": {
+      "galaxy": true,
+      "threats": false,
+      "assists": true
+    }
+  }
+}

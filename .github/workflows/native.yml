@@ -1,0 +1,17 @@
+name: Native Lua candidate
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y lua5.4
+      - run: luac -p scenario/Hellion/Scripts/main.lua && lua tests/native_survival.lua
+      - run: python -m json.tool scenario/Hellion/mod.json && python -m json.tool scenario/Hellion/Data/Sandbox/starts.json
+      - run: cd scenario && zip -r ../Hellion.zip Hellion
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hellion-native-candidate
+          path: Hellion.zip

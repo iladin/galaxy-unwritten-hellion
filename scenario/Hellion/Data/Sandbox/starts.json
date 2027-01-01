@@ -1,0 +1,10 @@
+[
+  {
+    "id": "Normal",
+    "name": "Emergency Awakening",
+    "description": "A failing Wayfarer with limited supplies.",
+    "ship": "Wayfarer",
+    "credits": 0,
+    "difficulty": 25
+  }
+]
