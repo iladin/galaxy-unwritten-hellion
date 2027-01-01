@@ -1,4 +1,4 @@
-local start,tick,open,click,salvaged
+local start,tick,open,click,salvaged,icarus
 local spawned=0
 local victories=0
 store={}
@@ -9,7 +9,7 @@ game={
  message=function() end,
  panel_set=function(t) assert(t.id=='hellion' and t.set.oxygen); return false end,
  panel=function() end,
- hotkey=function(t) open=t.on_press end,
+ hotkey=function(t) if t.id=='icarus_controls' then icarus=t.on_press else open=t.on_press end end,
  window=function(t) assert(t.pause==false); click=t.on_action end,
  window_close=function() end,
  victory=function() victories=victories+1 end
@@ -29,3 +29,11 @@ store={}; start(); open(); click{id="generator"}
 for i=1,200 do tick() end
 assert(store.hellion.outcome=="lost" and store.hellion.oxygen==0)
 print("Native Lua mock survival tests passed")
+
+store={}; start(); icarus(); local i=store.icarus
+assert(i.seconds==60 and i.outcome=="active")
+click{id="attach"}; for n=1,12 do tick() end
+assert(i.samples==12); click{id="detach"}; assert(i.outcome=="rescued")
+store={}; start(); icarus(); i=store.icarus; i.seconds=119; i.heat=99; click{id="attach"}; tick(); assert(i.outcome=="lost" and i.warning=="critical")
+start(); assert(store.icarus==i)
+print("Icarus orbital hazard tests passed")

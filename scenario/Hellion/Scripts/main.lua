@@ -21,6 +21,74 @@ local function action(s,id)
     s.wrecks=s.wrecks-1; s.kits=s.kits+1; s.fuel=math.min(30,s.fuel+8)
   elseif id=="generator" then s.generator=not s.generator end
 end
+-- Icarus: a scenario-local Keplerian orbit and timed salvage encounter.
+-- Distances are normalized to planet radii; no native ship movement is implied.
+local function orbit(t)
+  local e,a,period=0.78,5.5,120
+  local m=2*math.pi*(t%period)/period
+  local E=m
+  for i=1,12 do E=E-(E-e*math.sin(E)-m)/(1-e*math.cos(E)) end
+  return a*(1-e*math.cos(E)), (period-t%period)%period
+end
+local function icarus_start()
+  if store.icarus then return end
+  store.icarus={seconds=60,heat=0,power=100,oxygen=100,samples=0,attached=false,outcome="active",warning="safe"}
+  game.message("Icarus: rendezvous simulation. Ctrl+I opens mission controls. Recover 12 data samples and detach before systems fail.","mission")
+end
+local function icarus_status()
+  local s=store.icarus
+  if not s then return "Icarus not started" end
+  local r,eta=orbit(s.seconds)
+  return ("%s | Altitude %.2f R | Periapsis %ds | Heat %.0f | Power %.0f | O2 %.0f | Data %d/12 | %s"):format(s.outcome,r-1,eta,s.heat,s.power,s.oxygen,s.samples,s.attached and "ATTACHED" or "FREE")
+end
+local function icarus_tick()
+  local s=store.icarus
+  if not s or s.outcome~="active" then return end
+  s.seconds=s.seconds+1
+  local r,eta=orbit(s.seconds)
+  local danger=math.max(0,1-r/3)
+  local warning=r<1.6 and "critical" or (r<3 and "approach" or "safe")
+  if warning~=s.warning then
+    s.warning=warning
+    if warning=="critical" then game.message("ICARUS: PERIAPSIS. Thermal load critical. Detach if reserves are low.","mission")
+    elseif warning=="approach" then game.message("ICARUS: planetary proximity warning.","mission")
+    else game.message("ICARUS: clear of thermal danger zone.","mission") end
+  end
+  if s.attached then
+    s.heat=clamp(s.heat+danger*12-0.6)
+    s.power=clamp(s.power-0.35-danger*3)
+    s.oxygen=clamp(s.oxygen-0.45)
+    if s.power>0 and s.heat<80 then s.samples=math.min(12,s.samples+1) end
+  else
+    s.heat=clamp(s.heat-2)
+    s.power=clamp(s.power+0.4)
+    s.oxygen=clamp(s.oxygen+0.5)
+  end
+  if s.heat>=100 or s.power<=0 or s.oxygen<=0 then
+    s.outcome="lost"; game.message("ICARUS: expedition lost to environmental exposure.","mission")
+  end
+end
+local function icarus_controls()
+  icarus_start()
+  game.window{id="icarus_controls",title="Icarus Station: Periapsis",width=480,pause=false,content={
+    {type="text",text=icarus_status()},
+    {type="text",text="Simulated orbit. Attach to recover data; detach to cool and replenish reserves. Reopen for updated telemetry."},
+    {type="button",id="attach",text="Attach to station"},
+    {type="button",id="detach",text="Emergency departure"},
+    {type="button",id="close",text="Close"}},
+    on_action=function(ev)
+      local s=store.icarus
+      if ev.id=="close" then game.window_close("icarus_controls"); return end
+      if s.outcome~="active" then return end
+      if ev.id=="attach" then s.attached=true
+      elseif ev.id=="detach" then
+        s.attached=false
+        if s.samples>=12 then s.outcome="rescued"; game.message("ICARUS: data recovered. Expedition survived.","mission") end
+      end
+      game.message(icarus_status(),"log")
+    end}
+end
+
 local function show()
   local s=store.hellion
   if not s then return end
@@ -49,6 +117,7 @@ end
 game.on("start",function()
   if not store.hellion then store.hellion=fresh(); game.message("Emergency Awakening: Ctrl+H opens engineering controls.","mission") end
   game.hotkey{key="Ctrl+H",id="hellion_controls",text="Emergency engineering",on_press=controls}
+  game.hotkey{key="Ctrl+I",id="icarus_controls",text="Icarus expedition",on_press=icarus_controls}
   local s=store.hellion
   if not s.wrecks_spawned then
     s.wrecks_spawned=0
@@ -63,6 +132,7 @@ game.on("salvaged",function(ev)
   if ev.loot==false and store.hellion then action(store.hellion,"salvage_event"); show() end
 end)
 game.every(1,function()
+  icarus_tick()
   local s=store.hellion
   if not s then return end
   local before=s.outcome
