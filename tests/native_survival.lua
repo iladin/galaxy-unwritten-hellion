@@ -86,3 +86,16 @@ px=3; for n=1,12 do tick() end
 assert(store.mining.outcome=="clear" and s.systems.life_support==filter)
 open(); click{id="fix_life_support"}; assert(s.systems.life_support==100 and s.kits==0)
 print("Persistent environmental wear and post-rescue repairs passed")
+
+store={}; docked=nil; start(); open(); s=store.hellion
+s.systems.life_support=10; s.systems.cooling=20
+click{id="station_service"}; assert(s.kits==1 and s.systems.cooling==20)
+click{id="bypass"}; assert(s.bypass==20 and s.battery==20)
+click{id="bypass"}; assert(s.battery==20)
+click{id="scram"}; assert(not s.generator)
+local fuel=s.fuel; tick(); assert(s.bypass==19 and s.fuel==fuel)
+start(); assert(s.bypass==19)
+docked=7; click{id="station_service"}
+assert(s.kits==0 and s.systems.cooling==45 and s.systems.life_support==35 and s.bypass==0)
+click{id="station_service"}; assert(s.systems.cooling==45)
+print("Emergency shutdown, bypass and docked maintenance passed")

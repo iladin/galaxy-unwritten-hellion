@@ -7,6 +7,7 @@ local function engineering(s)
   if not s.systems then s.systems={reactor=100,cooling=100,life_support=100,battery=100} end
   s.heat=s.heat or 0
   s.priority=s.priority or "life_support"
+  s.bypass=s.bypass or 0
   return s.systems
 end
 -- Persistent wear belongs to the ship, not the encounter. Safe separation
@@ -30,7 +31,9 @@ local function advance(s)
   local burn = s.generator and math.min(s.fuel,0.1) or 0
   s.fuel = math.max(0,s.fuel-burn)
   local sys=engineering(s)
+  local bypass=s.bypass>0
   local available=math.min(sys.battery,s.battery+burn*20*sys.reactor/100)
+  if bypass then s.bypass=s.bypass-1 end
   local life,cool=0,0
   if s.priority=="cooling" then
     cool=math.min(0.6,available); life=math.min(0.4,available-cool)
@@ -38,14 +41,14 @@ local function advance(s)
     life=math.min(0.6,available); cool=math.min(0.4,available-life)
   end
   s.battery=clamp(available-life-cool)
-  s.heat=clamp(s.heat+burn*8+0.2-cool*3*sys.cooling/100)
+  s.heat=clamp(s.heat+burn*8+0.2+(bypass and 0.8 or 0)-cool*3*sys.cooling/100)
   if s.heat>=70 then
     sys.reactor=clamp(sys.reactor-1)
     sys.cooling=clamp(sys.cooling-0.5)
     sys.life_support=clamp(sys.life_support-0.5)
     sys.battery=clamp(sys.battery-0.25)
   end
-  s.oxygen=clamp(s.oxygen+life/0.6*0.4*sys.life_support/100-0.2-(100-s.hull)*0.01)
+  s.oxygen=clamp(s.oxygen+life/0.6*0.4*(bypass and math.max(60,sys.life_support) or sys.life_support)/100-0.2-(100-s.hull)*0.01)
   s.seconds = s.seconds+1
   if s.oxygen<=0 or s.hull<=0 then s.outcome="lost"
   elseif s.hull>=90 and s.oxygen>=20 and s.battery>=20 then s.outcome="rescued" end
@@ -54,7 +57,28 @@ local function action(s,id)
   if s.outcome=="lost" then return end
   local sys=engineering(s)
   local target=id:match("^fix_(.+)$")
-  if target and sys[target] and sys[target]<100 and s.kits>0 then
+  if id=="scram" then
+    s.generator=false
+    game.message("ENGINEERING: reactor shut down; running on battery.","mission")
+  elseif id=="bypass" then
+    if s.bypass==0 and sys.life_support<60 and s.battery>=5 then
+      s.battery=s.battery-5; s.bypass=20
+    end
+  elseif id=="station_service" then
+    local p=game.ship_info("player")
+    if not p or not p.live or not p.docked_at then
+      game.message("ENGINEERING: dock at a station for maintenance.","mission"); return
+    end
+    if store.icarus and store.icarus.outcome=="active" then return end
+    if store.mining and store.mining.outcome=="exposed" then return end
+    local damaged=false
+    for _,health in pairs(sys) do if health<100 then damaged=true end end
+    if damaged and s.kits>=1 then
+      s.kits=s.kits-1
+      for name,health in pairs(sys) do sys[name]=clamp(health+25) end
+      s.heat=0; s.bypass=0
+    end
+  elseif target and sys[target] and sys[target]<100 and s.kits>0 then
     sys[target]=clamp(sys[target]+35); s.kits=s.kits-1
   elseif id=="priority" then s.priority=s.priority=="cooling" and "life_support" or "cooling"
   elseif id=="repair" and s.kits>0 and s.hull<100 then
@@ -182,6 +206,7 @@ local function show()
   local sys=engineering(s)
   local status=("%s | Fuel %.1f | Kits %d | Wrecks %d | Generator %s"):format(s.outcome,s.fuel,s.kits,s.wrecks,s.generator and "ON" or "OFF")
   status=status..(" | Heat %.0f | Priority %s | Reactor %.0f | Cooling %.0f | Life support %.0f | Battery health %.0f"):format(s.heat,s.priority,sys.reactor,sys.cooling,sys.life_support,sys.battery)
+  status=status..(" | Bypass %ds"):format(s.bypass)
   local set={oxygen={value=s.oxygen},battery={value=s.battery},hull={value=s.hull},status={text=status}}
   if not game.panel_set{id="hellion",set=set} then
     game.panel{id="hellion",title="Emergency life support",anchor="top_right",x=24,y=370,width=300,content={
@@ -197,6 +222,9 @@ local function controls()
     {type="button",id="repair",text="Use repair kit"},
     {type="text",text="Fly to nearby wrecks and open salvage containers to recover supplies."},
     {type="button",id="generator",text="Toggle generator"},
+    {type="button",id="scram",text="Emergency reactor shutdown"},
+    {type="button",id="bypass",text="Life support bypass (5 battery, 20s, extra heat)"},
+    {type="button",id="station_service",text="Docked maintenance (1 kit, +25 all systems)"},
     {type="button",id="priority",text="Switch power priority: oxygen / cooling"},
     {type="button",id="fix_reactor",text="Repair reactor (1 kit)"},
     {type="button",id="fix_cooling",text="Repair cooling (1 kit)"},
