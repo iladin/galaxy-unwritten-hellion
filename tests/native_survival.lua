@@ -67,3 +67,22 @@ click{id="fix_reactor"}; assert(s.systems.reactor<100 and s.kits==0)
 click{id="priority"}; assert(s.priority=="cooling")
 start(); assert(store.hellion==s and s.priority=="cooling")
 print("Engineering cascade, repair costs and persistence passed")
+
+-- Thermal wear survives successful separation and reload; safe range adds none.
+store={}; docked=nil; range=10; start(); icarus(); i=store.icarus; s=store.hellion
+tick(); assert(s.systems.cooling==100)
+i.seconds=119; docked=7; range=0; tick()
+assert(s.systems.cooling<100 and s.systems.reactor<100 and s.systems.battery<100)
+local damaged=s.systems.cooling
+i.samples=12; docked=nil; range=5; tick()
+assert(i.outcome=="rescued" and s.systems.cooling==damaged)
+start(); assert(s.systems.cooling==damaged)
+-- Dust wears filters and cooling, even after Emergency Awakening is won.
+store={}; start(); s=store.hellion; s.outcome="rescued"; px=0
+mined{amount=5}; store.mining.dust=80; tick()
+assert(s.systems.life_support<100 and s.systems.cooling<100 and s.systems.reactor==100)
+local filter=s.systems.life_support
+px=3; for n=1,12 do tick() end
+assert(store.mining.outcome=="clear" and s.systems.life_support==filter)
+open(); click{id="fix_life_support"}; assert(s.systems.life_support==100 and s.kits==0)
+print("Persistent environmental wear and post-rescue repairs passed")

@@ -9,6 +9,22 @@ local function engineering(s)
   s.priority=s.priority or "life_support"
   return s.systems
 end
+-- Persistent wear belongs to the ship, not the encounter. Safe separation
+-- stops new wear but does not repair existing damage.
+local function environmental_damage(source, severity)
+  local s=store.hellion
+  if not s or severity<=0 then return end
+  local sys=engineering(s)
+  local rates=source=="thermal" and {reactor=1.2,cooling=2,battery=0.6} or {cooling=0.8,life_support=1.5}
+  for name,rate in pairs(rates) do
+    local before=sys[name]
+    sys[name]=clamp(before-rate*severity)
+    if before>50 and sys[name]<=50 then
+      game.message("ENGINEERING: "..name.." below 50% health after "..source.." exposure.","mission")
+    end
+  end
+  s.battery=math.min(s.battery,sys.battery)
+end
 local function advance(s)
   if s.outcome ~= "active" then return end
   local burn = s.generator and math.min(s.fuel,0.1) or 0
@@ -35,7 +51,7 @@ local function advance(s)
   elseif s.hull>=90 and s.oxygen>=20 and s.battery>=20 then s.outcome="rescued" end
 end
 local function action(s,id)
-  if s.outcome~="active" then return end
+  if s.outcome=="lost" then return end
   local sys=engineering(s)
   local target=id:match("^fix_(.+)$")
   if target and sys[target] and sys[target]<100 and s.kits>0 then
@@ -133,6 +149,7 @@ local function icarus_tick()
     s.power=clamp(s.power+0.4-danger*3*exposure)
     s.oxygen=clamp(s.oxygen+0.5-exposure*0.95)
   end
+  environmental_damage("thermal",danger*exposure)
   if s.heat>=100 or s.power<=0 or s.oxygen<=0 then
     s.outcome="lost"; game.message("ICARUS: expedition lost to environmental exposure.","mission")
   end
@@ -261,6 +278,7 @@ game.every(1,function()
     if s.dust==0 then s.outcome="clear"; game.message("MINING: clear of debris. Systems stabilized.","mission") end
   else
     s.dust=clamp(s.dust+1)
+    environmental_damage("dust",math.max(0,(s.dust-30)/70))
     if s.dust>=65 and not s.warned then
       s.warned=true; game.message("MINING: critical dust exposure. Stop mining and fly 3 km clear.","mission")
     end
@@ -270,5 +288,5 @@ game.every(1,function()
       if store.hellion and store.hellion.outcome=="active" then store.hellion.oxygen=math.max(0,store.hellion.oxygen-25) end
     end
   end
-  mining_show()
+  mining_show(); show()
 end)
