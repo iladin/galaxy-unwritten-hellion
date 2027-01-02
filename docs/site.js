@@ -1,8 +1,5 @@
-// Workshop address in one place. Empty until the item exists: the buttons then lead to the install section.
-const SHOP = "";
 {
   const $ = id => document.getElementById(id);
-  if (SHOP) document.querySelectorAll("[data-shop]").forEach(a => a.href = SHOP);
   if (new URLSearchParams(location.search).has("brother")) $("dare").hidden = false;
 
   $("chapters").innerHTML = [
