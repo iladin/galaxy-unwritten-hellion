@@ -55,7 +55,7 @@ local function advance(s)
   s.oxygen=clamp(s.oxygen+life/0.6*0.4*(bypass and math.max(60,sys.life_support) or sys.life_support)/100-0.2-(100-s.hull)*0.01)
   s.seconds = s.seconds+1
   if s.oxygen<=0 or s.hull<=0 then s.outcome="lost"
-  elseif s.hull>=90 and s.oxygen>=20 and s.battery>=20 then s.outcome="rescued" end
+  elseif not (store.campaign and store.campaign.night) and s.hull>=90 and s.oxygen>=20 and s.battery>=20 then s.outcome="rescued" end
 end
 local function action(s,id)
   if s.outcome=="lost" then return end
@@ -92,6 +92,39 @@ local function action(s,id)
     s.wrecks=s.wrecks-1; s.kits=s.kits+1; s.fuel=math.min(30,s.fuel+8)
   elseif id=="generator" then s.generator=not s.generator end
 end
+-- Wreck sites at known places. Cutting a hull open by hand takes minutes, longer than the emergency's air,
+-- so flying slowly beside a wreck recovers its cache too. Each site gives one cache, either way.
+local SITE_KM,SITE_SPEED,SITE_SECONDS=0.6,60,5
+local function site_distance(site,p)
+  if site.sector~=p.sector then return nil end
+  return math.sqrt((p.x-site.x)^2+(p.y-site.y)^2+((p.z or 0)-site.z)^2)
+end
+local guided
+local function site_guide()
+  local site=store.sites and store.sites[1]
+  if site==guided then return end
+  guided=site
+  if site then game.guide({sector=site.sector,x=site.x,y=site.y,z=site.z},"Recover cache: within 600 m, below 60 m/s")
+  else game.guide(nil) end
+end
+-- offsets: km from the player. Returns how many wrecks were placed.
+local function sites_place(offsets)
+  local p=game.ship_info("player")
+  if not p or not p.live then return 0 end
+  store.sites={}
+  for _,o in ipairs(offsets) do
+    local site={sector=p.sector,x=p.x+o[1],y=p.y+o[2],z=p.z or 0,hold=0}
+    if game.spawn_wreck{class="Wayfarer",sector=site.sector,x=site.x,y=site.y,z=site.z} then
+      store.sites[#store.sites+1]=site
+    end
+  end
+  return #store.sites
+end
+local function emergency_wrecks()
+  local s=store.hellion
+  s.wrecks_spawned=sites_place{{1.5,0},{2.4,1}}
+  if s.wrecks_spawned<2 then game.message("Some emergency wrecks could not be placed; other salvage containers can supply repairs.","log") end
+end
 -- Icarus: a scenario-local Keplerian orbit and timed salvage encounter.
 -- Distances are normalized to planet radii; no native ship movement is implied.
 local function orbit(t)
@@ -102,7 +135,11 @@ local function orbit(t)
   return a*(1-e*math.cos(E)), (period-t%period)%period
 end
 local function icarus_start()
-  if store.icarus then return end
+  local old=store.icarus
+  if old and old.outcome~="lost" then return end
+  if store.campaign and store.campaign.night then
+    game.message("Icarus: not during the Long Night.","mission"); return
+  end
   store.icarus={seconds=60,heat=0,power=100,oxygen=100,samples=0,attached=false,outcome="active",warning="safe"}
   local stations=game.stations{limit=20}
   local player=game.ship_info("player")
@@ -114,7 +151,7 @@ local function icarus_start()
     end
   end
   if not store.icarus.station then
-    store.icarus=nil
+    store.icarus=old
     game.message("Icarus: no suitable station in this sector. Travel to a populated sector and retry.","mission")
     return
   end
@@ -227,7 +264,7 @@ local function controls()
   game.window{id="hellion_controls",title="Emergency engineering",width=420,pause=false,content={
     {type="text",text="Repair the hull, recover emergency caches, and manage generator fuel."},
     {type="button",id="repair",text="Use repair kit"},
-    {type="text",text="Fly to nearby wrecks and open salvage containers to recover supplies."},
+    {type="text",text="Follow the waypoint to each wreck. Hold within 600 m and below 60 m/s for 5 seconds to recover its cache."},
     {type="button",id="generator",text="Toggle generator"},
     {type="button",id="scram",text="Emergency reactor shutdown"},
     {type="button",id="bypass",text="Life support bypass (5 battery, 20s, extra heat)"},
@@ -247,7 +284,7 @@ end
 local function derelict_controls()
   local s=store.derelict
   game.window{id="derelict_controls",title="Derelict expedition",width=440,pause=false,content={
-    {type="text",text="Arm an expedition, then open a native salvage container while undocked. Recover up to three caches before collapse. Fly 3 km clear to secure the cargo."},
+    {type="text",text="Arm an expedition while undocked: three wrecks appear 4 km away. Hold within 600 m and below 60 m/s for 5 seconds to take a cache. Fly 3 km clear before the collapse to keep them."},
     {type="text",text=s and (s.outcome.." | Stability "..s.stability.." | Caches "..s.caches) or "No expedition armed"},
     {type="button",id="arm",text="Arm expedition"},
     {type="button",id="close",text="Close"}},
@@ -255,8 +292,16 @@ local function derelict_controls()
       if ev.id=="close" then game.window_close("derelict_controls"); return end
       local old=store.derelict
       if ev.id=="arm" and (not old or old.outcome=="escaped" or old.outcome=="failed") then
+        if store.hellion.outcome=="active" then
+          game.message("DERELICT: stabilize your own ship first.","mission"); return
+        end
+        local p=game.ship_info("player")
+        if not p or not p.live or p.docked_at then
+          game.message("DERELICT: undock first.","mission"); return
+        end
         store.derelict={outcome="armed",stability=100,caches=0}
-        game.message("DERELICT: locate a wreck and open a salvage container.","mission")
+        sites_place{{4,0},{4.4,0.2},{4.4,-0.2}}
+        game.message("DERELICT: three wrecks ahead. The structure fails from the first cache on.","mission")
       end
     end}
 end
@@ -283,7 +328,10 @@ local function derelict_tick()
   if s.stability>0 and (p.sector~=s.sector or (p.x-s.x)^2+(p.y-s.y)^2+((p.z or 0)-s.z)^2>=9) then
     s.outcome="escaped"
     local ship=store.hellion
-    economy().components=economy().components+s.caches
+    local e=economy()
+    e.components=e.components+s.caches
+    e.ore=e.ore+s.caches*5; e.banked=(e.banked or 0)+s.caches*5   -- scrap
+    store.sites={}
     ship.kits=ship.kits+s.caches; ship.fuel=math.min(30,ship.fuel+s.caches*4)
     game.message("DERELICT: escape confirmed. Repair supplies recovered.","mission")
     return
@@ -294,7 +342,7 @@ local function derelict_tick()
     s.warned=true; game.message("DERELICT: structural collapse imminent. Retreat now.","mission")
   end
   if s.stability==0 then
-    s.outcome="failed"; s.caches=0
+    s.outcome="failed"; s.caches=0; store.sites={}
     local ship=store.hellion
     ship.hull=clamp(ship.hull-20)
     game.message("DERELICT: collapse. Cargo lost; hull damaged.","mission")
@@ -507,6 +555,7 @@ local function telemetry_snapshot()
     oxygen=s.oxygen,battery=s.battery,fuel=s.fuel,hull=s.hull,heat=s.heat,kits=s.kits,
     generator=s.generator,priority=s.priority,bypass=s.bypass,
     systems={reactor=sys.reactor,cooling=sys.cooling,life_support=sys.life_support,battery=sys.battery},
+    campaign=store.campaign and {chapter=store.campaign.chapter,night=store.campaign.night},
     economy={ore=e.ore,metal=e.metal,components=e.components},
     icarus=i and {outcome=i.outcome,warning=i.warning,heat=i.heat,power=i.power,oxygen=i.oxygen,samples=i.samples},
     mining=m and {outcome=m.outcome,dust=m.dust,ore=m.ore},
@@ -522,6 +571,163 @@ local function telemetry_write()
   if problem and problem~=export_problem then print("Hellion telemetry: "..problem) end
   export_problem=problem
 end
+local function recover(loot)
+  if derelict_salvage({loot=loot}) then return end
+  if loot==false and store.hellion then
+    local before=store.hellion.wrecks
+    action(store.hellion,"salvage_event")
+    if store.hellion.wrecks<before then economy().components=economy().components+1 end
+  end
+end
+local function site_tick()
+  local sites=store.sites
+  local p=game.ship_info("player")
+  if sites and #sites>0 and p and p.live and not p.docked_at then
+    for i,site in ipairs(sites) do
+      local km=site_distance(site,p)
+      if km and km<=SITE_KM and (p.speed or 0)<SITE_SPEED then
+        site.hold=site.hold+1
+        if site.hold>=SITE_SECONDS then
+          table.remove(sites,i)
+          game.message("SALVAGE: cache recovered from the wreck.","mission")
+          recover(false)
+        end
+        break   -- one at a time
+      else site.hold=0 end
+    end
+  end
+  site_guide()
+end
+-- Campaign: six chapters over the survival systems. Everything is checked from the saved state,
+-- so work done early counts. The game's mission panel shows the goal; the campaign does not depend on it.
+local NIGHT_SECONDS=240
+local function copy(v)
+  if type(v)~="table" then return v end
+  local out={}
+  for k,w in pairs(v) do out[k]=copy(w) end
+  return out
+end
+local function foothold()
+  for _,m in pairs(economy().stations) do if m.refinery and m.oxygen and m.power then return true end end
+  return false
+end
+local CHAPTERS={
+  {name="Emergency Awakening",goal="Recover both wreck caches and repair: hull 90, oxygen 20, battery 20 (Ctrl+H)",
+    done=function() return store.hellion.outcome=="rescued" end},
+  {name="Dead Ships",goal="Arm a derelict expedition (Ctrl+D), take at least one cache and get 3 km clear",
+    done=function() return store.derelict~=nil and store.derelict.outcome=="escaped" end},
+  {name="Dust",goal="Bank 30 ore: mine and retreat 3 km, or bring scrap home from derelicts",
+    done=function() return (economy().banked or 0)>=30 end},
+  {name="Foothold",goal="Dock at one station and build a refinery, oxygen and power there (Ctrl+E)",done=foothold},
+  {name="Periapsis",goal="Dock with Icarus (Ctrl+I) through periapsis, collect 12 samples and get 5 km clear",
+    done=function() return store.icarus~=nil and store.icarus.outcome=="rescued" end},
+  {name="The Long Night",goal="Stock up, then begin the night (Ctrl+J) and stay alive for 4 minutes",
+    done=function() return store.campaign.night==0 and store.hellion.outcome=="active" end}}
+local function campaign_goal()
+  local c=store.campaign
+  local chapter=c and CHAPTERS[c.chapter]
+  if not chapter then return "Campaign complete" end
+  if c.night and c.night>0 then return ("The Long Night: %d seconds to dawn"):format(c.night) end
+  return ("Chapter %d of %d, %s: %s"):format(c.chapter,#CHAPTERS,chapter.name,chapter.goal)
+end
+local mission_wait=0
+local function campaign_mission()
+  local c=store.campaign
+  local chapter=CHAPTERS[c.chapter]
+  c.mission=nil
+  if not chapter then return end
+  local id,why=game.mission{id="hellion_chapter_"..c.chapter,title="Hellion: "..chapter.name,text=chapter.goal,
+    start=true,reward={credits=c.chapter*5000},steps={{task=chapter.goal}}}
+  c.mission=id
+  mission_wait=300   -- at most 30 calls an hour are allowed
+  if not id then print("Hellion mission: "..tostring(why)) end
+end
+local function campaign_checkpoint()
+  store.campaign.checkpoint={hellion=copy(store.hellion),economy=copy(economy())}
+end
+local function campaign_start()
+  if not store.campaign then
+    store.campaign={chapter=1}
+    campaign_checkpoint()
+    if store.hellion.outcome~="active" or store.hellion.seconds>0 then   -- a save from before the campaign
+      store.campaign.checkpoint={hellion=fresh(),economy=copy(economy())}
+    end
+  end
+  campaign_mission()
+end
+local function campaign_tick()
+  local c,s=store.campaign,store.hellion
+  if not c or not s then return end
+  local chapter=CHAPTERS[c.chapter]
+  if not chapter then return end
+  if not c.mission then
+    mission_wait=mission_wait-1
+    if mission_wait<=0 then campaign_mission() end
+  end
+  if s.outcome=="lost" then
+    if not c.defeated then
+      c.defeated=true
+      game.defeat("Life support failed in \""..chapter.name.."\". Choose Keep playing and press Ctrl+J to try the chapter again.")
+    end
+    return
+  end
+  if not chapter.done() then return end
+  if c.mission then game.mission_step(c.mission) end
+  game.message("CAMPAIGN: \""..chapter.name.."\" complete.","mission")
+  c.chapter=c.chapter+1; c.night=nil
+  if c.chapter>#CHAPTERS then
+    c.mission=nil; c.checkpoint=nil; s.outcome="rescued"
+    game.victory("Dawn. Your ship held, your station held, and so did you. Hellion is survivable.")
+    return
+  end
+  campaign_mission()
+  game.message("CAMPAIGN: "..campaign_goal(),"mission")
+end
+local function hazard_active()
+  return (store.icarus and store.icarus.outcome=="active") or (store.derelict and store.derelict.outcome=="exposed")
+    or (store.mining and store.mining.outcome=="exposed")
+end
+local function night_begin()
+  local c,s=store.campaign,store.hellion
+  if CHAPTERS[c.chapter]~=CHAPTERS[6] or c.night or s.outcome~="rescued" then return end
+  if hazard_active() then game.message("CAMPAIGN: finish the expedition first.","mission"); return end
+  campaign_checkpoint()
+  c.night=NIGHT_SECONDS; s.outcome="active"
+  game.message("THE LONG NIGHT: a flare has cut the grid. Air and charge drain fast for 4 minutes.","warning")
+end
+local function night_tick()
+  local c,s=store.campaign,store.hellion
+  if not c or not c.night or c.night<=0 or s.outcome~="active" then return end
+  s.oxygen=clamp(s.oxygen-0.5); s.battery=clamp(s.battery-0.3); s.heat=clamp(s.heat+0.3)
+  if s.oxygen<=0 then s.outcome="lost" else c.night=c.night-1 end
+end
+local function campaign_retry()
+  local c=store.campaign
+  if not c or not c.checkpoint or store.hellion.outcome~="lost" then return end
+  store.hellion=copy(c.checkpoint.hellion); store.economy=copy(c.checkpoint.economy)
+  store.crew=nil; c.night=nil; c.defeated=nil
+  if c.chapter==1 then emergency_wrecks() end
+  game.message("CAMPAIGN: "..campaign_goal(),"mission")
+end
+local function campaign_controls()
+  local c=store.campaign
+  local done={}
+  for i,chapter in ipairs(CHAPTERS) do
+    done[i]=(i<c.chapter and "Done: " or i==c.chapter and "Now: " or "Later: ")..chapter.name
+  end
+  game.window{id="campaign_controls",title="Hellion campaign",width=560,pause=false,content={
+    {type="text",id="status",text=campaign_goal()},
+    {type="separator"},
+    {type="text",text=table.concat(done,"\n")},
+    {type="button",id="night",text="Begin the Long Night",enabled=c.chapter==6 and not c.night},
+    {type="button",id="retry",text="Try this chapter again",enabled=store.hellion.outcome=="lost"},
+    {type="button",id="close",text="Close"}},
+    on_action=function(ev)
+      game.window_close("campaign_controls")
+      if ev.id=="night" then night_begin() elseif ev.id=="retry" then campaign_retry() end
+      show()
+    end}
+end
 -- A key the player already uses is refused; say so instead of leaving the screen unreachable.
 local function key(k)
   local ok,why=game.hotkey(k)
@@ -531,54 +737,49 @@ local function key(k)
   end
 end
 -- Global in this mod only: lets a play session (gu_modder play lua) open every screen and check its content.
-hellion_windows={engineering=controls,icarus=icarus_controls,derelict=derelict_controls,economy=economy_controls,crew=crew_controls}
+hellion_windows={engineering=controls,icarus=icarus_controls,derelict=derelict_controls,economy=economy_controls,crew=crew_controls,campaign=campaign_controls}
 game.on("start",function()
-  if not store.hellion then store.hellion=fresh(); game.message("Emergency Awakening: Ctrl+H opens engineering controls.","mission") end
+  if not store.hellion then store.hellion=fresh(); game.message("Emergency Awakening: Ctrl+H opens engineering controls, Ctrl+J the campaign.","mission") end
   key{key="Ctrl+H",id="hellion_controls",text="Emergency engineering",on_press=controls}
   key{key="Ctrl+I",id="icarus_controls",text="Icarus expedition",on_press=icarus_controls}
   key{key="Ctrl+D",id="derelict_controls",text="Derelict expedition",on_press=derelict_controls}
   economy()
   key{key="Ctrl+E",id="economy_controls",text="Survival infrastructure",on_press=economy_controls}
+  key{key="Ctrl+J",id="campaign_controls",text="Hellion campaign",on_press=campaign_controls}
   key{key="Ctrl+K",id="crew_controls",text="Crew support",on_press=crew_controls}
-  local s=store.hellion
-  if not s.wrecks_spawned then
-    s.wrecks_spawned=0
-    for i=1,2 do
-      if game.spawn_wreck{class="Wayfarer",near="player"} then s.wrecks_spawned=s.wrecks_spawned+1 end
-    end
-    if s.wrecks_spawned<2 then game.message("Some emergency wrecks could not be placed; other salvage containers can supply repairs.","log") end
-  end
+  if not store.hellion.wrecks_spawned then emergency_wrecks() end
+  campaign_start()
   show()
   crew_note(); telemetry_write()
 end)
-game.every(1,function()
-  crew_tick()
-  crew_note()
-  game.window_set{id="crew_controls",set={status={text=crew_text()}}}
-end)
 game.every(2,telemetry_write)
 game.on("salvaged",function(ev)
-  if derelict_salvage(ev) then show(); return end
-  if ev.loot==false and store.hellion then
-    local before=store.hellion.wrecks
-    action(store.hellion,"salvage_event")
-    if store.hellion.wrecks<before then economy().components=economy().components+1 end
-    show()
+  -- A container opened by hand at one of the sites uses that site up.
+  local p=game.ship_info("player")
+  if ev.loot==false and p then
+    for i,site in ipairs(store.sites or {}) do
+      local km=site_distance(site,p)
+      if km and km<=1 then table.remove(store.sites,i); break end
+    end
   end
+  recover(ev.loot); show()
 end)
 game.every(1,function()
+  site_tick()
   derelict_tick()
   icarus_tick()
   icarus_show()
   local s=store.hellion
   if not s then return end
-  local before=s.outcome
   if store.icarus and store.icarus.outcome=="active" then show(); return end
-  advance(s); show()
-  if before~=s.outcome then
-    if s.outcome=="rescued" then game.victory("Life support stabilized. You survived Emergency Awakening.")
-    else game.message("Life support failed. Emergency Awakening lost.","mission") end
-  end
+  night_tick(); advance(s); show()
+end)
+
+game.every(1,function()
+  campaign_tick()
+  crew_tick()
+  crew_note()
+  game.window_set{id="crew_controls",set={status={text=crew_text()}}}
 end)
 
 -- Mining exposure is driven by actual mining events and native ship movement.
@@ -610,15 +811,16 @@ game.on("mined",function(ev)
 end)
 game.every(1,function()
   local s=store.mining
-  if not s or s.outcome~="exposed" then return end
+  if not s or (s.outcome~="exposed" and s.outcome~="failed") then return end
   local p=game.ship_info("player")
   if not p then return end
   if p.sector~=s.sector or p.docked_at then s.distance=3
   else s.distance=math.sqrt((p.x-s.x)^2+(p.y-s.y)^2+((p.z or 0)-s.z)^2) end
   if s.distance>=3 then
     s.dust=clamp(s.dust-8)
-    if s.dust==0 then s.outcome="clear"; economy().ore=economy().ore+s.ore; game.message("MINING: clear of debris. Systems stabilized.","mission") end
-  else
+    if s.dust==0 and s.outcome=="failed" then store.mining=nil; game.message("MINING: systems recovered. That ore is lost.","mission"); return end
+    if s.dust==0 then s.outcome="clear"; local e=economy(); e.ore=e.ore+s.ore; e.banked=(e.banked or 0)+s.ore; game.message("MINING: clear of debris. Systems stabilized.","mission") end
+  elseif s.outcome=="exposed" then
     s.dust=clamp(s.dust+1)
     environmental_damage("dust",math.max(0,(s.dust-30)/70))
     if s.dust>=65 and not s.warned then
@@ -626,7 +828,8 @@ game.every(1,function()
     end
     if s.dust>=100 then
       s.outcome="failed"
-      game.message("MINING: life support overwhelmed. Mining expedition failed.","mission")
+      s.ore=0
+      game.message("MINING: life support overwhelmed and the ore is lost. Get 3 km clear before mining again.","mission")
       if store.hellion and store.hellion.outcome=="active" then store.hellion.oxygen=math.max(0,store.hellion.oxygen-25) end
     end
   end

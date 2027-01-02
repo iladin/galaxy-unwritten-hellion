@@ -1,9 +1,9 @@
 {
   "id": "iladin.hellion",
   "name": "Hellion: Emergency Awakening",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "author": "Daniel",
-  "description": "Restore a failing spacecraft before life support runs out.",
+  "description": "Six chapters of survival: restore a failing ship, strip dead ones, build a foothold and live through the Long Night.",
   "format": 2,
   "game_version": "1.1.4",
   "tags": [
@@ -20,7 +20,7 @@
       "AWAKENING"
     ],
     "tagline": "Every breath counts.",
-    "goal": "Restore hull, oxygen and power.",
+    "goal": "Survive six chapters, from a failing ship to the Long Night.",
     "credits": "Independent survival scenario",
     "missions": true,
     "new_game": {

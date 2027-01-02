@@ -11,13 +11,15 @@ local settings={telemetry=true,companion_notes=true}
 local notes,note_calls,exported,exports={},0,nil,0
 local export_ok=true
 local crew_dock,refuse_keys
+local py,speed,defeats,guide=0,12,0,nil
+local missions,stepped={},{}
 local messages={}
 local crew
 local every2={}
 store={}
 game={
  stations=function() return {{id=7,name="Test station",alive=true,sector=1}} end,
- ship_info=function(id) if id~="player" then return {id=id,docked_at=crew_dock} end; return {id=1,name="Wayfarer",class="Wayfarer",hull=100,shield=50,speed=12,sector=1,docked_at=docked,live=true,x=px,y=0,z=0} end,
+ ship_info=function(id) if id~="player" then return {id=id,docked_at=crew_dock} end; return {id=1,name="Wayfarer",class="Wayfarer",hull=100,shield=50,speed=speed,sector=1,docked_at=docked,live=true,x=px,y=py,z=0} end,
  distance=function(place) if place.ship then return {km=ship_km[place.ship],jumps=ship_km[place.ship] and 0 or 2} end; return {km=range} end,
  fleet=function() return fleet end,
  station=function(id) return {id=id,name="Test station"} end,
@@ -28,12 +30,16 @@ game={
  ai_note=function(t) assert(t.key and (not t.text or #t.text<=400)); notes[t.key]=t.text; note_calls=note_calls+1; return true end,
  export=function(t) if not export_ok then return nil,"too often" end; exported=t; exports=exports+1; return "file" end,
  on=function(event,fn) if event=="start" then start=fn elseif event=="salvaged" then salvaged=fn elseif event=="mined" then mined=fn end end,
- spawn_wreck=function(t) assert(t.near=="player"); spawned=spawned+1; return true end,
+ guide=function(place) guide=place; return true end,
+ mission=function(m) assert(m.start and #m.steps==1 and m.steps[1].task); missions[#missions+1]=m; return #missions end,
+ mission_step=function(id) assert(missions[id]); stepped[#stepped+1]=id; return true end,
+ defeat=function() defeats=defeats+1 end,
+ spawn_wreck=function(t) assert(t.class and t.sector and t.x and t.y and t.z); spawned=spawned+1; return true end,
  every=function(n,fn) if n==2 then every2[#every2+1]=fn; return end; assert(n==1); timers[#timers+1]=fn; tick=function() for _,f in ipairs(timers) do f() end end end,
  message=function(text) messages[#messages+1]=text end,
  panel_set=function(t) assert((t.id=='hellion_mining' and t.set.dust) or ((t.id=='hellion' or t.id=='icarus') and t.set.oxygen)); return false end,
  panel=function() end,
- hotkey=function(t) if refuse_keys then return nil,"taken" end; if t.id=='icarus_controls' then icarus=t.on_press elseif t.id=='derelict_controls' then derelict=t.on_press elseif t.id=='crew_controls' then crew=t.on_press elseif t.id=='economy_controls' then infrastructure=t.on_press else open=t.on_press end; return 1 end,
+ hotkey=function(t) if refuse_keys then return nil,"taken" end; if t.id=='icarus_controls' then icarus=t.on_press elseif t.id=='derelict_controls' then derelict=t.on_press elseif t.id=='crew_controls' then crew=t.on_press elseif t.id=='campaign_controls' then campaign=t.on_press elseif t.id=='economy_controls' then infrastructure=t.on_press else open=t.on_press end; return 1 end,
  window=function(t) assert(t.pause==false); click=t.on_action end,
  window_set=function(t) assert((t.id=='icarus_controls' or t.id=='crew_controls') and t.set.status); return true end,
  window_close=function() end,
@@ -48,8 +54,8 @@ assert(spawned==2); click{id="salvage"}; salvaged{loot=true}; assert(s.wrecks==2
 click{id="repair"}; salvaged{loot=false}; click{id="repair"}; salvaged{loot=false}; click{id="repair"}
 salvaged{loot=false}
 assert(s.hull==90 and s.wrecks==0 and s.kits==0)
-tick(); assert(s.outcome=="rescued" and victories==1)
-tick(); start(); assert(store.hellion==s and victories==1 and spawned==2)
+tick(); assert(s.outcome=="rescued" and victories==0 and store.campaign.chapter==2)
+tick(); start(); assert(store.hellion==s and victories==0 and spawned==2)
 store={}; start(); open(); click{id="generator"}
 for i=1,200 do tick() end
 assert(store.hellion.outcome=="lost" and store.hellion.oxygen==0)
@@ -214,6 +220,91 @@ print("Companion notes, telemetry export and old saves passed")
 
 messages={}; refuse_keys=true; start(); refuse_keys=false
 local said=0; for _,m in ipairs(messages) do if m:find("already in use",1,true) then said=said+1 end end
-assert(said==5)
+assert(said==6)
 for name,show in pairs(hellion_windows) do store.icarus=nil; docked=nil; show(); assert(name) end
 print("Refused keys are reported and every screen opens")
+
+-- Wreck sites: near and slow for five seconds in a row; a container opened by hand uses the site up.
+store={}; docked=nil; px=0; py=0; speed=12; start(); tick(); s=store.hellion
+assert(#store.sites==2 and guide.x==1.5)
+px=1; for n=1,4 do tick() end; speed=80; tick(); speed=12; for n=1,4 do tick() end
+assert(s.wrecks==2); tick(); assert(s.wrecks==1 and s.kits==2 and #store.sites==1 and guide.x==2.4)
+px=2.4; py=1; salvaged{loot=false}; assert(s.wrecks==0 and #store.sites==0); tick(); assert(guide==nil)
+for n=1,6 do tick() end; assert(s.kits==3); py=0
+print("Wreck sites passed")
+
+-- Losing, then trying the chapter again, more than once.
+store={}; px=0; start(); tick(); local first=defeats
+for round=1,2 do
+  store.hellion.oxygen=0.1; store.hellion.hull=0; tick(); tick()
+  assert(store.hellion.outcome=="lost" and defeats==first+round)
+  campaign(); click{id="retry"}
+  assert(store.hellion.outcome=="active" and store.hellion.oxygen==45 and store.hellion.kits==1 and #store.sites==2)
+end
+campaign(); click{id="retry"}; click{id="night"}; assert(store.hellion.outcome=="active" and not store.campaign.night)
+-- A failed mining run and a lost Icarus expedition can be repeated.
+mined{amount=5}; store.mining.dust=100; tick(); assert(store.mining.outcome=="failed")
+px=3; for n=1,14 do tick() end; assert(store.mining==nil and not store.economy.banked)
+px=0; store.hellion.outcome="rescued"; icarus(); store.icarus.outcome="lost"; icarus(); assert(store.icarus.outcome=="active")
+print("Retry after defeat passed")
+
+-- A whole campaign flown by a simple pilot under travel times, with nothing injected.
+-- 0.06 km a second is the recovery limit's own speed: a careful human is not slower for long.
+local function fly(x,y,step)
+  while math.abs(px-x)+math.abs(py-y)>0.001 do
+    local d=math.sqrt((x-px)^2+(y-py)^2); local k=math.min(step,d)
+    px=px+(x-px)/d*k; py=py+(y-py)/d*k; speed=step*1000; tick()
+  end
+  speed=0
+end
+local function press(window,id) window(); click{id=id} end
+store={}; docked=nil; px=0; py=0; speed=0; range=10; victories=0; missions={}; stepped={}; fleet={fleet[1]}
+start(); tick(); s=store.hellion
+press(open,"repair")
+for n=1,2 do local w=store.sites[1]; fly(w.x,w.y,0.06); while store.sites[1]==w do tick() end; press(open,"repair") end
+for n=1,30 do if store.campaign.chapter==1 then tick() end end
+assert(s.outcome=="rescued" and store.campaign.chapter==2,("awakening: %s o2 %.1f battery %.1f hull %d"):format(s.outcome,s.oxygen,s.battery,s.hull))
+local report={("awakening left oxygen %.0f, battery %.0f, fuel %.1f"):format(s.oxygen,s.battery,s.fuel)}
+local function derelict_run(caches)
+  press(derelict,"arm"); local home=px
+  for n=1,caches do local w=store.sites[1]; fly(w.x,w.y,0.15); while store.sites[1]==w do tick() end end
+  fly(home,0,0.15)
+  assert(store.derelict.outcome=="escaped" and store.derelict.caches==caches,store.derelict.outcome.." stability "..store.derelict.stability)
+end
+derelict_run(2); tick(); assert(store.campaign.chapter==3)
+e=store.economy
+while (e.banked or 0)<30 do mined{amount=5}; mined{amount=5}; fly(px+3.1,0,0.15); for n=1,14 do tick() end end
+tick(); assert(store.campaign.chapter==4)
+docked=7
+for _,step in ipairs{"build_refinery","refine","refine","refine"} do press(infrastructure,step) end
+while e.metal<6 do docked=nil; mined{amount=10}; fly(px+3.1,0,0.15); for n=1,14 do tick() end; docked=7; press(infrastructure,"refine"); press(infrastructure,"refine") end
+if e.components<2 then docked=nil; derelict_run(2); docked=7 end
+press(infrastructure,"build_oxygen"); press(infrastructure,"build_power"); tick()
+assert(store.campaign.chapter==5,"foothold")
+-- Icarus: wait out the far side undocked, dock shortly before periapsis, leave after it.
+docked=nil; icarus(); i=store.icarus
+while i.seconds<107 do tick() end
+docked=7; range=0; while not (i.samples>=12 and i.periapsis_seen) do tick(); assert(i.outcome=="active","icarus lost: heat "..i.heat) end
+docked=nil; while i.outcome=="active" do range=range+0.15; tick() end
+assert(i.outcome=="rescued","icarus: "..i.outcome.." heat "..i.heat); tick(); assert(store.campaign.chapter==6)
+report[#report+1]=("icarus heat %.0f, power %.0f"):format(i.heat,i.power)
+while s.fuel<20 do derelict_run(2) end
+for n=1,3 do press(open,"repair") end
+docked=7; for n=1,4 do press(infrastructure,"oxygen"); press(infrastructure,"charge") end
+press(campaign,"night"); assert(store.campaign.night==240 and s.outcome=="active")
+icarus(); assert(store.icarus==i)   -- the night cannot be paused by another expedition
+start(); tick(); assert(store.campaign.night==239)   -- it goes on after a load
+while store.campaign.night and s.outcome=="active" do
+  if s.oxygen<50 then press(infrastructure,"oxygen") end
+  if s.battery<40 then press(infrastructure,"charge") end
+  tick()
+end
+assert(s.outcome=="rescued" and victories==1 and store.campaign.chapter==7,("night: %s o2 %.1f battery %.1f fuel %.1f"):format(s.outcome,s.oxygen,s.battery,s.fuel))
+report[#report+1]=("night left oxygen %.0f, battery %.0f, fuel %.1f"):format(s.oxygen,s.battery,s.fuel)
+tick(); campaign(); start(); tick(); assert(victories==1 and #stepped==6)
+print("Whole campaign flown: "..table.concat(report,"; "))
+-- The night is a threat: unprepared and idle it is lost, and it can be tried again.
+store.campaign={chapter=6}; s=store.hellion; s.oxygen=60; s.battery=60; s.fuel=3; docked=nil
+press(campaign,"night"); for n=1,240 do tick() end; assert(s.outcome=="lost")
+press(campaign,"retry"); assert(store.hellion.outcome=="rescued" and store.hellion.oxygen==60 and not store.campaign.night)
+print("The Long Night needs preparation")
