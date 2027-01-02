@@ -186,7 +186,7 @@ local function icarus_show()
   local head=({safe="Clear of the heat",approach="Heat rising",critical="PERIAPSIS"})[s.warning]
   local set={status={text=text},heat={value=s.heat},power={value=s.power},oxygen={value=s.oxygen},warning={text=head}}
   if not game.panel_set{id="icarus",set=set} then
-    game.panel{id="icarus",title="Icarus",anchor="top_right",x=344,y=106,width=300,content={
+    game.panel{id="icarus",title="Icarus",anchor="bottom_right",x=344,y=270,width=300,content={
       {type="text",id="warning",text=head,size="large"},
       {type="bar",id="heat",text="Heat",value=s.heat,max=100},
       {type="bar",id="power",text="Suit power",value=s.power,max=100},
@@ -280,7 +280,7 @@ local function show()
   local status=table.concat(lines,"\n")
   local set={oxygen={value=s.oxygen},battery={value=s.battery},hull={value=s.hull},status={text=status}}
   if not game.panel_set{id="hellion",set=set} then
-    game.panel{id="hellion",title="Emergency life support",anchor="top_right",x=24,y=70,width=300,content={
+    game.panel{id="hellion",title="Emergency life support",anchor="bottom_right",x=24,y=270,width=300,content={
       {type="bar",id="oxygen",text="Oxygen",value=s.oxygen,max=100},
       {type="bar",id="battery",text="Battery",value=s.battery,max=100},
       {type="bar",id="hull",text="Hull",value=s.hull,max=100},
