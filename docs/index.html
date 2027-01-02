@@ -1,3 +1,102 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Hellion: an independent survival expansion prototype for Galaxy Unwritten."><title>HELLION // Galaxy Unwritten</title><style>
-:root{color-scheme:dark;--ink:#e8eff5;--muted:#a4b4c5;--accent:#ffad70;--line:#34404c}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#080e17;color:var(--ink);font:16px/1.65 system-ui,sans-serif}a{color:var(--accent)}a:focus-visible{outline:3px solid white;outline-offset:5px}nav,main,footer{max-width:1160px;margin:auto;padding:24px}nav{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}nav a{text-decoration:none;margin-right:16px}small,.eyebrow{font:600 12px/1.5 monospace;letter-spacing:.16em;color:var(--accent)}.hero{position:relative;isolation:isolate;overflow:hidden;min-height:510px;display:flex;align-items:center;border:1px solid var(--line);padding:clamp(24px,6vw,76px);background:radial-gradient(ellipse at 80% 30%,#263c53,transparent 55%),#0c1521}.planet{position:absolute;z-index:-1;width:420px;aspect-ratio:1;border-radius:50%;right:-75px;top:25px;background:radial-gradient(circle at 24% 25%,#c77d50,#653326 28%,#171d2b 61%,#080e17 76%);box-shadow:-12px -8px 65px #e88a4840}.orbit{position:absolute;z-index:-1;right:-100px;top:110px;width:580px;height:230px;border:1px solid #b8c8d477;border-radius:50%;transform:rotate(-28deg)}h1{font-size:clamp(56px,11vw,132px);line-height:.9;letter-spacing:-.07em;margin:20px 0}h2{font-size:clamp(30px,5vw,48px);line-height:1.15;margin:12px 0 26px}h3{font-size:22px;line-height:1.25;margin:10px 0}p{color:var(--muted)}.hero p{max-width:520px;font-size:19px}.button{display:inline-block;padding:12px 22px;border:1px solid var(--accent);text-decoration:none;font-weight:700;margin:8px 8px 0 0}.primary{background:var(--accent);color:#121820}section{margin:75px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}.card{padding:24px;border:1px solid var(--line);background:#101b28}.road{display:grid;grid-template-columns:110px 1fr;gap:18px;border-top:1px solid var(--line);padding:22px 0}.road p{margin:0}.telemetry{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.meter{background:#182432;padding:16px}.bar{height:5px;background:#334250;margin-top:12px}.bar i{display:block;height:100%;background:var(--accent)}footer{border-top:1px solid var(--line);color:var(--muted)}@media(max-width:600px){.planet,.orbit{opacity:.45}.road{grid-template-columns:1fr;gap:0}}
-</style></head><body><nav><strong>GU / HELLION</strong><div><a href="#features">Systems</a><a href="#roadmap">Roadmap</a><a href="https://github.com/iladin/galaxy-unwritten-hellion">GitHub ↗</a></div></nav><main><header class="hero"><div class="planet" aria-hidden="true"></div><div class="orbit" aria-hidden="true"></div><div><div class="eyebrow">GALAXY UNWRITTEN / SURVIVAL PROTOTYPE</div><h1>HELLION</h1><h2>Space should scare you again.</h2><p>Every breath is borrowed. Every repair is a choice. Survive the environment before you try to conquer it.</p><a class="button primary" href="https://github.com/iladin/galaxy-unwritten-hellion/actions">Explore builds ↗</a><a class="button" href="#features">Mission briefing</a></div></header><section aria-label="Illustrative engineering telemetry"><small>ENGINEERING DISPLAY / ILLUSTRATIVE, NOT LIVE</small><div class="telemetry"><div class="meter"><small>OXYGEN</small><h3>45%</h3><div class="bar"><i style="width:45%"></i></div></div><div class="meter"><small>BATTERY</small><h3>25%</h3><div class="bar"><i style="width:25%"></i></div></div><div class="meter"><small>HULL</small><h3>30%</h3><div class="bar"><i style="width:30%"></i></div></div><div class="meter"><small>COOLING</small><h3>68%</h3><div class="bar"><i style="width:68%"></i></div></div></div></section><section id="features"><small>01 / IMPLEMENTED IN SOURCE</small><h2>Survival systems</h2><div class="grid"><article class="card"><small>SYS-01 / IMPLEMENTED</small><h3>Emergency Awakening</h3><p>Manage oxygen, hull leaks, generator fuel and finite repair supplies.</p></article><article class="card"><small>SYS-02 / IMPLEMENTED</small><h3>Icarus Station</h3><p>Dock at a real station, observe critical periapsis, collect data and escape the simulated thermal hazard.</p></article><article class="card"><small>SYS-03 / IMPLEMENTED</small><h3>Vulnerable mining</h3><p>Native mining events trigger abrasive dust. Retreat three kilometers to clear exposure.</p></article><article class="card"><small>SYS-04 / IMPLEMENTED</small><h3>Cascading failures</h3><p>Reactor, cooling, battery and life support degrade and compete for power.</p></article><article class="card"><small>SYS-05 / IMPLEMENTED</small><h3>Persistent damage</h3><p>Thermal and dust damage survives encounters and save reloads.</p></article><article class="card"><small>SYS-06 / IMPLEMENTED</small><h3>Field maintenance</h3><p>Emergency shutdown, temporary life support bypass and docked repairs.</p></article><article class="card"><small>SYS-07 / IMPLEMENTED</small><h3>Crew support</h3><p>Assign another of your ships to oxygen transfer or damage control. It helps only within three kilometers, and it uses your supplies.</p></article></div></section><section id="roadmap"><small>02 / DEVELOPMENT VECTOR</small><h2>Beyond the next breath</h2><article class="road"><small>IMPLEMENTED</small><div><h3>Derelict expeditions</h3><p>Native salvage events, deteriorating stability, persistent damage and timed escape to bank repair supplies.</p></div></article><article class="road"><small>IMPLEMENTED</small><div><h3>Survival economy</h3><p>Persistent ore and components, station-local refinery, workshop, oxygen and power modules.</p></div></article><article class="road"><small>IMPLEMENTED</small><div><h3>Crew & telemetry</h3><p>A second ship flown by Squadron, a companion or the game can share oxygen and repair systems. Survival data goes to a local file that Telemetry reads.</p></div></article><article class="road"><small>IMPLEMENTED</small><div><h3>Survival campaign</h3><p>Six chapters, from a failing ship to the Long Night, with retries after a defeat.</p></div></article><article class="road"><small>NEXT</small><div><h3>Played and balanced</h3><p>Full playthroughs by people, then tuning. Numbers are a first guess today.</p></div></article></section><section><small>03 / FLIGHT MANUAL</small><h2>Enter the test program</h2><p>Ctrl+J shows the campaign. Ctrl+H opens emergency engineering. Ctrl+I starts Icarus, Ctrl+D a derelict expedition, Ctrl+E survival infrastructure and Ctrl+K crew support. The Lua scenario uses native docking, mining and salvage events with simulated survival resources and equipment damage. This is experimental software, not a validated release.</p><a class="button" href="https://github.com/iladin/galaxy-unwritten-hellion/tree/main/scenario">Scenario instructions</a><a class="button" href="https://github.com/iladin/galaxy-unwritten-hellion/issues">Report feedback</a><a class="button" href="https://github.com/iladin/galaxy-unwritten-hellion/actions">CI &amp; artifacts</a></section></main><footer>Independent fan project inspired by OpenHellion. Not affiliated with either game. No upstream assets included. <a href="https://github.com/iladin/galaxy-unwritten-hellion">Source repository</a></footer></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hellion: survive Galaxy Unwritten</title>
+<meta name="description" content="You wake in a dying ship with 90 seconds of air. A six-chapter survival campaign for Galaxy Unwritten. Try the first emergency in your browser.">
+<meta property="og:title" content="You have 90 seconds of air"><meta property="og:description" content="Hellion, a six-chapter survival campaign for Galaxy Unwritten. Try the first emergency in your browser.">
+<meta property="og:image" content="https://iladin.github.io/galaxy-unwritten-hellion/img/share.jpg"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#071219">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Extra+Condensed:wght@700;800&family=Saira:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <img src="img/hero.jpg" alt="A white and red Wayfarer between a red planet and a blue one, in front of a crimson nebula" width="1920" height="1080" fetchpriority="high">
+  <nav><a href="#play">Try it here</a><a href="#campaign">Campaign</a><a href="#get">Get it</a></nav>
+  <div class="in">
+    <p id="dare" hidden>Your brother bets you won't make it.</p>
+    <h1>Hellion</h1>
+    <p class="lead">You wake in a dying ship with 90 seconds of air. The parts that could save you are drifting in somebody else's wreck.</p>
+    <p class="cta"><a class="go" data-shop href="#get">Get it on the Workshop</a><a class="alt" href="#play">Try to survive it here</a></p>
+    <p class="small">A free survival campaign for Galaxy Unwritten on Steam</p>
+  </div>
+</header>
+<main>
+<section class="play" id="play">
+  <div class="in">
+    <h2>Keep her breathing</h2>
+    <p class="lead">This is the first emergency, with the mod's own numbers, at three times the speed. Get the hull to 90 before the air is gone.</p>
+    <div class="console" id="console">
+      <div class="air"><span id="air">45</span><small>oxygen left</small><b id="rate">Press start when you're ready</b></div>
+      <div class="bars">
+        <div><p>Hull <span id="t-hull"></span></p><i class="bar"><i id="m-hull"></i></i></div>
+        <div><p>Battery <span id="t-bat"></span></p><i class="bar"><i id="m-bat"></i></i></div>
+        <p id="stock"></p>
+      </div>
+      <div class="keys">
+        <button id="b-start" class="go">Start the clock</button>
+        <button id="b-kit" disabled>Use a repair kit</button>
+        <button id="b-fly" disabled>Fly to a wreck</button>
+        <button id="b-gen" disabled>Generator off</button>
+      </div>
+      <p class="log" id="log" role="status" aria-live="polite">The hull is leaking. You have one repair kit, four units of fuel, and two wrecks nearby.</p>
+    </div>
+  </div>
+</section>
+
+<section class="why">
+  <div class="in two">
+    <div>
+      <h2>The enemy is the next ten minutes</h2>
+      <p class="lead">You can win this campaign without firing a shot. What you can't do is stop paying attention.</p>
+      <p>Four systems keep you alive, and each one leans on the others. Lose cooling and the reactor cooks. Lose the reactor and the battery drains. Lose the battery and nobody is making air. Every repair costs a kit, and every kit is something you flew out and took.</p>
+    </div>
+    <figure><img loading="lazy" src="img/wrecks.jpg" width="960" height="540" alt="A blackened, smoking wreck drifting in front of a pale nebula"><figcaption>Dead ships. Your hardware store.</figcaption></figure>
+  </div>
+</section>
+
+<section class="road" id="campaign">
+  <div class="in">
+    <h2>Six chapters, one ship</h2>
+    <ol id="chapters"></ol>
+  </div>
+</section>
+
+<section class="night">
+  <img loading="lazy" src="img/night.jpg" width="1300" height="731" alt="The Long Night in the game: 188 seconds to dawn, oxygen and battery low, heat rising, cooling at 47 percent">
+  <div class="in">
+    <h2>Then the grid goes dark</h2>
+    <p class="lead">The Long Night is four minutes long. Everything you built, hoarded and patched together is for this.</p>
+  </div>
+</section>
+
+<section class="crew">
+  <div class="in two">
+    <figure><img loading="lazy" src="img/crew.jpg" width="1600" height="900" alt="The Wayfarer flying below a large white station"><figcaption>An outpost: power, parts and, with luck, somebody on your side.</figcaption></figure>
+    <div>
+      <h2>You don't have to die alone</h2>
+      <p class="lead">Put a second ship of yours on crew duty and keep it within three kilometres. It can send you air, or patch your systems.</p>
+      <p>Fly it with the game's own follow order, an AI companion, or <a href="https://iladin.github.io/galaxy-unwritten-squadron/">Squadron</a>, which runs AI pilots on your own PC. Like to watch your vital signs on a second screen? Hellion writes them to a local file for overlays and dashboards.</p>
+    </div>
+  </div>
+</section>
+
+<section class="get" id="get">
+  <div class="in">
+    <h2>Your air is already running out</h2>
+    <ol class="steps">
+      <li><b>Subscribe</b>Press Subscribe on the Workshop page. It's free, and you need Galaxy Unwritten on Steam.</li>
+      <li><b>Pick the scenario</b>Start the game, open Scenarios on the main menu, choose Hellion and press Play.</li>
+      <li><b>Breathe</b>Ctrl+J shows your chapter. Ctrl+H opens the engineering controls. Follow the waypoint.</li>
+    </ol>
+    <p class="cta"><a class="go" data-shop href="https://github.com/iladin/galaxy-unwritten-hellion">Get it on the Workshop</a><a class="alt" href="https://github.com/iladin/galaxy-unwritten-hellion">Read the source</a></p>
+    <p class="honest">This is an early version. It passes automated tests in the real game, but the difficulty is a first guess and no human has finished it yet. You could be the first. If you aren't, <a href="https://github.com/iladin/galaxy-unwritten-hellion/issues">tell me what was too hard</a>. Hellion simulates its own air, heat and damage, so your real ship's hull and cargo stay untouched, and a scenario keeps its own saves.</p>
+  </div>
+</section>
+</main>
+<footer><div class="in"><p>An independent fan project inspired by Hellion and <a href="https://github.com/OpenHellion/OpenHellion">OpenHellion</a>, not affiliated with either or with the makers of Galaxy Unwritten. No Hellion code or art is included. Pictures were taken in Galaxy Unwritten with scenes set up for the camera. Made with the help of AI.</p></div></footer>
+<script src="site.js"></script>
+</body>
+</html>

@@ -2,7 +2,9 @@
 
 An independent survival expansion prototype inspired by [OpenHellion](https://github.com/OpenHellion/OpenHellion). Not affiliated with either game. No upstream code or assets are included.
 
-[Project website](https://iladin.github.io/galaxy-unwritten-hellion/) · [Native scenario](scenario/README.md) · [CI builds](https://github.com/iladin/galaxy-unwritten-hellion/actions)
+![Hellion: 90 seconds of air](docs/img/share.jpg)
+
+[Project website and playable first emergency](https://iladin.github.io/galaxy-unwritten-hellion/) · [Native scenario](scenario/README.md) · [CI builds](https://github.com/iladin/galaxy-unwritten-hellion/actions)
 
 ## Native scenario candidate
 Emergency Awakening, Icarus, mining exposure, persistent subsystem damage, field maintenance, derelict expeditions, survival infrastructure, optional crew support and telemetry, and a six-chapter [campaign](scenario/README.md#campaign) are implemented in Lua. Native compatibility remains experimental.
