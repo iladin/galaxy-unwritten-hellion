@@ -499,6 +499,7 @@ local function telemetry_snapshot()
     data.ship.docked_name=dock and dock.name
     local sector=game.sector(p.sector)
     data.sector=sector and {id=sector.id,name=sector.name,owner=sector.owner}
+    data.ship.sector_name=sector and sector.name   -- where older Telemetry versions look for it
   end
   local e,c=economy(),store.crew
   local i,m,d=store.icarus,store.mining,store.derelict

@@ -198,7 +198,7 @@ local write=every2[1]
 write(); local x=exported
 assert(#every2==1 and x.schema==1 and x.game_time==42 and x.credits==500)
 for _,k in ipairs{"id","name","class","hull","shield","x","y","z","sector","speed"} do assert(x.ship[k]~=nil,k) end
-assert(x.sector.name=="Test sector" and x.hellion.version==1 and x.hellion.oxygen==s.oxygen)
+assert(x.sector.name=="Test sector" and x.ship.sector_name=="Test sector" and x.hellion.version==1 and x.hellion.oxygen==s.oxygen)
 assert(x.hellion.crew.ship==30 and x.hellion.icarus==nil and x.hellion.alarms:find("oxygen low",1,true))
 docked=7; write(); assert(exported.ship.docked_name=="Test station"); docked=nil
 mined{amount=5}; write(); assert(exported.hellion.mining.outcome=="exposed")
