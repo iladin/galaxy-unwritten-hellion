@@ -12,6 +12,10 @@ local function engineering(s)
 end
 -- Persistent wear belongs to the ship, not the encounter. Safe separation
 -- stops new wear but does not repair existing damage.
+local function economy()
+  if not store.economy then store.economy={ore=0,metal=0,components=0,stations={}} end
+  return store.economy
+end
 local function environmental_damage(source, severity)
   local s=store.hellion
   if not s or severity<=0 then return end
@@ -278,6 +282,7 @@ local function derelict_tick()
   if s.stability>0 and (p.sector~=s.sector or (p.x-s.x)^2+(p.y-s.y)^2+((p.z or 0)-s.z)^2>=9) then
     s.outcome="escaped"
     local ship=store.hellion
+    economy().components=economy().components+s.caches
     ship.kits=ship.kits+s.caches; ship.fuel=math.min(30,ship.fuel+s.caches*4)
     game.message("DERELICT: escape confirmed. Repair supplies recovered.","mission")
     return
@@ -294,11 +299,72 @@ local function derelict_tick()
     game.message("DERELICT: collapse. Cargo lost; hull damaged.","mission")
   end
 end
+-- Infrastructure is attached to existing native stations; no native construction API assumed.
+local function economy_station()
+  local p=game.ship_info("player")
+  if not p or not p.live or not p.docked_at then return nil end
+  if store.icarus and store.icarus.outcome=="active" then return nil end
+  if store.derelict and store.derelict.outcome=="exposed" then return nil end
+  if store.mining and store.mining.outcome=="exposed" then return nil end
+  for _,station in ipairs(game.stations{limit=20}) do
+    if station.alive and station.id==p.docked_at and station.sector==p.sector then
+      return tostring(p.sector)..":"..tostring(station.id)
+    end
+  end
+end
+local function economy_action(id)
+  local e,ship=economy(),store.hellion
+  local key=economy_station()
+  if not key or not ship or ship.outcome=="lost" then return end
+  local modules=e.stations[key] or {}
+  local costs={refinery={ore=10,components=1},workshop={metal=4,components=2},oxygen={metal=3,components=1},power={metal=3,components=1}}
+  local name=id:match("^build_(.+)$")
+  local cost=costs[name]
+  if cost and not modules[name] then
+    for resource,n in pairs(cost) do if e[resource]<n then return end end
+    for resource,n in pairs(cost) do e[resource]=e[resource]-n end
+    modules[name]=true; e.stations[key]=modules
+  elseif id=="refine" and modules.refinery and e.ore>=5 and ship.fuel>=1 then
+    e.ore=e.ore-5; ship.fuel=ship.fuel-1; e.metal=e.metal+2
+  elseif id=="fabricate" and modules.workshop and e.metal>=2 and e.components>=1 then
+    e.metal=e.metal-2; e.components=e.components-1; ship.kits=ship.kits+1
+  elseif id=="oxygen" and modules.oxygen and ship.fuel>=1 and ship.oxygen<100 then
+    ship.fuel=ship.fuel-1; ship.oxygen=clamp(ship.oxygen+25)
+  elseif id=="charge" and modules.power and ship.fuel>=1 and ship.battery<engineering(ship).battery then
+    ship.fuel=ship.fuel-1; ship.battery=math.min(ship.systems.battery,ship.battery+25)
+  end
+end
+local function economy_controls()
+  local e=economy()
+  local key=economy_station()
+  local modules=key and e.stations[key] or {}
+  local names={}
+  for _,name in ipairs({"refinery","workshop","oxygen","power"}) do if modules[name] then names[#names+1]=name end end
+  game.window{id="economy_controls",title="Survival infrastructure",width=460,pause=false,content={
+    {type="text",text=("Ore %d | Metal %d | Components %d"):format(e.ore,e.metal,e.components)},
+    {type="text",text=key and ("Station "..key.." | "..table.concat(names,", ")) or "Dock safely at a station to build or operate modules."},
+    {type="button",id="build_refinery",text="Build refinery (10 ore, 1 component)"},
+    {type="button",id="refine",text="Refine (5 ore, 1 fuel -> 2 metal)"},
+    {type="button",id="build_workshop",text="Build workshop (4 metal, 2 components)"},
+    {type="button",id="fabricate",text="Fabricate kit (2 metal, 1 component)"},
+    {type="button",id="build_oxygen",text="Build oxygen module (3 metal, 1 component)"},
+    {type="button",id="oxygen",text="Refill oxygen (+25, 1 fuel)"},
+    {type="button",id="build_power",text="Build power module (3 metal, 1 component)"},
+    {type="button",id="charge",text="Charge battery (+25, 1 fuel)"},
+    {type="button",id="close",text="Close"}},
+    on_action=function(ev)
+      if ev.id=="close" then game.window_close("economy_controls"); return end
+      economy_action(ev.id); show()
+      game.window_close("economy_controls"); economy_controls()
+    end}
+end
 game.on("start",function()
   if not store.hellion then store.hellion=fresh(); game.message("Emergency Awakening: Ctrl+H opens engineering controls.","mission") end
   game.hotkey{key="Ctrl+H",id="hellion_controls",text="Emergency engineering",on_press=controls}
   game.hotkey{key="Ctrl+I",id="icarus_controls",text="Icarus expedition",on_press=icarus_controls}
   game.hotkey{key="Ctrl+D",id="derelict_controls",text="Derelict expedition",on_press=derelict_controls}
+  economy()
+  game.hotkey{key="Ctrl+E",id="economy_controls",text="Survival infrastructure",on_press=economy_controls}
   local s=store.hellion
   if not s.wrecks_spawned then
     s.wrecks_spawned=0
@@ -311,7 +377,12 @@ game.on("start",function()
 end)
 game.on("salvaged",function(ev)
   if derelict_salvage(ev) then show(); return end
-  if ev.loot==false and store.hellion then action(store.hellion,"salvage_event"); show() end
+  if ev.loot==false and store.hellion then
+    local before=store.hellion.wrecks
+    action(store.hellion,"salvage_event")
+    if store.hellion.wrecks<before then economy().components=economy().components+1 end
+    show()
+  end
 end)
 game.every(1,function()
   derelict_tick()
@@ -350,7 +421,7 @@ game.on("mined",function(ev)
     game.message("MINING: abrasive debris accumulating. Keep an escape route clear.","mission")
   end
   if s.outcome~="exposed" then return end
-  s.ore=s.ore+math.max(0,ev.amount or 0)
+  s.ore=s.ore+math.max(0,math.floor(tonumber(ev.amount) or 0))
   s.dust=clamp(s.dust+math.min(30,5+math.max(0,ev.amount or 0)*2))
   s.sector=p.sector; s.x=p.x; s.y=p.y; s.z=p.z or 0
   mining_show()
@@ -364,7 +435,7 @@ game.every(1,function()
   else s.distance=math.sqrt((p.x-s.x)^2+(p.y-s.y)^2+((p.z or 0)-s.z)^2) end
   if s.distance>=3 then
     s.dust=clamp(s.dust-8)
-    if s.dust==0 then s.outcome="clear"; game.message("MINING: clear of debris. Systems stabilized.","mission") end
+    if s.dust==0 then s.outcome="clear"; economy().ore=economy().ore+s.ore; game.message("MINING: clear of debris. Systems stabilized.","mission") end
   else
     s.dust=clamp(s.dust+1)
     environmental_damage("dust",math.max(0,(s.dust-30)/70))

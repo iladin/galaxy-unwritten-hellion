@@ -16,7 +16,7 @@ game={
  message=function() end,
  panel_set=function(t) assert((t.id=='hellion_mining' and t.set.dust) or ((t.id=='hellion' or t.id=='icarus') and t.set.oxygen)); return false end,
  panel=function() end,
- hotkey=function(t) if t.id=='icarus_controls' then icarus=t.on_press elseif t.id=='derelict_controls' then derelict=t.on_press else open=t.on_press end end,
+ hotkey=function(t) if t.id=='icarus_controls' then icarus=t.on_press elseif t.id=='derelict_controls' then derelict=t.on_press elseif t.id=='economy_controls' then infrastructure=t.on_press else open=t.on_press end end,
  window=function(t) assert(t.pause==false); click=t.on_action end,
  window_set=function(t) assert(t.id=='icarus_controls' and t.set.status); return true end,
  window_close=function() end,
@@ -113,3 +113,22 @@ d=store.derelict; d.stability=2; tick()
 assert(d.outcome=="failed" and d.caches==0 and s.hull==10 and s.kits==3)
 tick(); assert(s.hull==10)
 print("Derelict salvage, escape, collapse and persistence passed")
+
+store={}; docked=nil; px=0; start(); s=store.hellion; s.outcome="rescued"
+mined{amount=30}; assert(store.economy.ore==0)
+px=3; for n=1,10 do tick() end
+local e=store.economy
+assert(e.ore==30)
+salvaged{loot=false}; salvaged{loot=false}; assert(e.components==2)
+infrastructure(); click{id="build_refinery"}; assert(e.ore==30)
+docked=7; infrastructure(); click{id="build_refinery"}
+assert(e.ore==20 and e.components==1 and e.stations["1:7"].refinery)
+click{id="build_refinery"}; assert(e.ore==20)
+click{id="refine"}; assert(e.ore==15 and e.metal==2)
+click{id="refine"}; assert(e.metal==4)
+click{id="build_workshop"}; assert(not e.stations["1:7"].workshop and e.metal==4)
+start(); assert(store.economy==e)
+e.components=3; click{id="build_workshop"}; assert(e.stations["1:7"].workshop and e.metal==0)
+click{id="refine"}; local kits=s.kits; click{id="fabricate"}; assert(s.kits==kits+1 and e.metal==0)
+docked=8; click{id="refine"}; assert(e.ore==5)
+print("Survival economy, station locality and construction costs passed")
