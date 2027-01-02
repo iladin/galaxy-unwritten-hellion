@@ -25,3 +25,8 @@ Run with Python 3.11+: `python -m hellion`. Test with `python -m unittest discov
 - 1.0: the campaign played through and balanced by people.
 
 Native integration must be verified against actual game APIs before advertising compatibility. Use Galaxy Unwritten Lab for reviewed, isolated game playtests; public CI must not use private runners or personal saves.
+
+## Releasing
+
+Describe the new version at the top of [CHANGELOG.md](CHANGELOG.md), raise the number in `scenario/Hellion/mod.json` and push to `main`.
+[The release workflow](.github/workflows/release.yml) then adds the tag, the notes and the ZIP. A push without a new number releases nothing. The Steam Workshop is not touched: publish there separately, from the same commit.
