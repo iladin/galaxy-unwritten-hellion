@@ -1,9 +1,9 @@
 {
   "id": "iladin.hellion",
   "name": "Hellion: Emergency Awakening",
-  "version": "0.4.0",
-  "author": "Daniel",
-  "description": "Six chapters of survival: restore a failing ship, strip dead ones, build a foothold and live through the Long Night.",
+  "version": "0.4.1",
+  "author": "iladin",
+  "description": "You wake in a dying ship. Air is leaking, the battery is fading, and the nearest spare parts are drifting in somebody else's wreck.\n\nHellion is a survival campaign for Galaxy Unwritten in six chapters. Strip dead ships before they fall apart around you. Mine through dust that eats your filters. Build a foothold at a real station. Ride Icarus through the heat of periapsis. Then shut the hatch and live through the Long Night.\n\n- Oxygen, battery, heat and hull to keep alive, and four ship systems that wear out and drag each other down\n- Every repair costs something you had to go and get\n- Assign a second ship to send you air or patch your systems\n- Lost? Try the chapter again\n- No dogfight required\n\nCtrl+J shows the campaign, Ctrl+H the engineering controls.\n\nEarly version: it passed automated tests in the real game, but the difficulty is a first guess. Tell me where it is too hard or too easy. The survival systems are simulated on top of the game; your real ship's hull and cargo are not touched.\n\nAn independent fan project inspired by the game Hellion and OpenHellion. Not affiliated with either, and it uses none of their code or art. Made with the help of AI.\n\nSee it first: https://iladin.github.io/galaxy-unwritten-hellion/",
   "format": 2,
   "game_version": "1.1.4",
   "tags": [
@@ -16,17 +16,18 @@
   "kind": "scenario",
   "scenario": {
     "title": [
-      "EMERGENCY",
-      "AWAKENING"
+      "HELLION",
+      "EMERGENCY AWAKENING"
     ],
-    "tagline": "Every breath counts.",
-    "goal": "Survive six chapters, from a failing ship to the Long Night.",
-    "credits": "Independent survival scenario",
+    "tagline": "Every breath is borrowed.",
+    "goal": "Survive six chapters, from a dying ship to the Long Night. Ctrl+J shows what to do next.",
+    "credits": "Hellion: a fan scenario for Galaxy Unwritten by iladin. Inspired by Hellion and OpenHellion; not affiliated.",
     "missions": true,
     "new_game": {
       "galaxy": true,
       "threats": false,
       "assists": true
-    }
+    },
+    "picture": "Pictures/scenario.jpg"
   }
 }

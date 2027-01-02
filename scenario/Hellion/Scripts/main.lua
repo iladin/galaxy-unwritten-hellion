@@ -171,21 +171,29 @@ local function icarus_status()
   local r,eta=orbit(s.seconds)
   return ((s.station_name or "Test fixture").." | Range "..(s.distance and ("%.1f km"):format(s.distance) or "unknown").." | "..("%s | Altitude %.2f R | Periapsis %ds | Heat %.0f | Power %.0f | O2 %.0f | Data %d/12 | %s"):format(s.outcome,r-1,eta,s.heat,s.power,s.oxygen,s.samples,s.attached and "ATTACHED" or "FREE"))
 end
+local function icarus_lines(s,eta)
+  local where=s.attached and "Docked: recording" or (s.distance and ("%.1f km away"):format(s.distance) or "Out of range")
+  local todo=s.samples<12 and "dock at "..(s.station_name or "the station")
+    or not s.periapsis_seen and "stay docked through periapsis" or "undock and get 5 km clear"
+  return ("%s, samples %d of 12\nPeriapsis in %d s\nNext: %s"):format(where,s.samples,eta,todo)
+end
 local function icarus_show()
   local s=store.icarus
   if not s then return end
+  if s.outcome~="active" then game.panel_close("icarus"); return end
   local r,eta=orbit(s.seconds)
-  local status=icarus_status()
-  local set={status={text=status},heat={value=s.heat},power={value=s.power},oxygen={value=s.oxygen},warning={text=s.warning:upper().." | Periapsis in "..eta.."s"}}
+  local text=icarus_lines(s,eta)
+  local head=({safe="Clear of the heat",approach="Heat rising",critical="PERIAPSIS"})[s.warning]
+  local set={status={text=text},heat={value=s.heat},power={value=s.power},oxygen={value=s.oxygen},warning={text=head}}
   if not game.panel_set{id="icarus",set=set} then
-    game.panel{id="icarus",title="Icarus orbital telemetry",anchor="top_left",x=20,y=200,width=340,content={
-      {type="text",id="warning",text=set.warning.text},
-      {type="bar",id="heat",text="Thermal load",value=s.heat,max=100},
-      {type="bar",id="power",text="Power",value=s.power,max=100},
-      {type="bar",id="oxygen",text="Oxygen",value=s.oxygen,max=100},
-      {type="text",id="status",text=status}}}
+    game.panel{id="icarus",title="Icarus",anchor="top_right",x=344,y=106,width=300,content={
+      {type="text",id="warning",text=head,size="large"},
+      {type="bar",id="heat",text="Heat",value=s.heat,max=100},
+      {type="bar",id="power",text="Suit power",value=s.power,max=100},
+      {type="bar",id="oxygen",text="Suit oxygen",value=s.oxygen,max=100},
+      {type="text",id="status",text=text}}}
   end
-  game.window_set{id="icarus_controls",set={status={text=status}}}
+  game.window_set{id="icarus_controls",set={status={text=text}}}
 end
 local function icarus_tick()
   local s=store.icarus
