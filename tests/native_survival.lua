@@ -10,7 +10,7 @@ local ship_km={}
 local settings={telemetry=true,companion_notes=true}
 local notes,note_calls,exported,exports={},0,nil,0
 local export_ok=true
-local crew_dock,refuse_keys
+local crew_dock,refuse_keys,station_x
 local py,speed,defeats,guide=0,12,0,nil
 local missions,stepped={},{}
 local messages={}
@@ -18,7 +18,7 @@ local crew
 local every2={}
 store={}
 game={
- stations=function() return {{id=7,name="Test station",alive=true,sector=1}} end,
+ stations=function() return {{id=7,name="Test station",alive=true,sector=1,x=station_x,y=0}} end,
  ship_info=function(id) if id~="player" then return {id=id,docked_at=crew_dock} end; return {id=1,name="Wayfarer",class="Wayfarer",hull=100,shield=50,speed=speed,sector=1,docked_at=docked,live=true,x=px,y=py,z=0} end,
  distance=function(place) if place.ship then return {km=ship_km[place.ship],jumps=ship_km[place.ship] and 0 or 2} end; return {km=range} end,
  fleet=function() return fleet end,
@@ -231,6 +231,7 @@ px=1; for n=1,4 do tick() end; speed=80; tick(); speed=12; for n=1,4 do tick() e
 assert(s.wrecks==2); tick(); assert(s.wrecks==1 and s.kits==2 and #store.sites==1 and guide.x==2.4)
 px=2.4; py=1; salvaged{loot=false}; assert(s.wrecks==0 and #store.sites==0); tick(); assert(guide==nil)
 for n=1,6 do tick() end; assert(s.kits==3); py=0
+store={}; px=0; station_x=2; start(); assert(near(store.sites[1].x,-1.5) and near(store.sites[2].y,-1)); station_x=nil
 print("Wreck sites passed")
 
 -- Losing, then trying the chapter again, more than once.

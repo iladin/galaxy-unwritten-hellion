@@ -111,9 +111,17 @@ end
 local function sites_place(offsets)
   local p=game.ship_info("player")
   if not p or not p.live then return 0 end
+  -- "Ahead" is away from the nearest station, so that no wreck lies in its walls.
+  local ax,ay=1,0
+  local station=game.stations{sector=p.sector,limit=1}[1]
+  if station and station.x then
+    local dx,dy=p.x-station.x,p.y-station.y
+    local d=math.sqrt(dx*dx+dy*dy)
+    if d>0.01 then ax,ay=dx/d,dy/d end
+  end
   store.sites={}
   for _,o in ipairs(offsets) do
-    local site={sector=p.sector,x=p.x+o[1],y=p.y+o[2],z=p.z or 0,hold=0}
+    local site={sector=p.sector,x=p.x+o[1]*ax-o[2]*ay,y=p.y+o[1]*ay+o[2]*ax,z=p.z or 0,hold=0}
     if game.spawn_wreck{class="Wayfarer",sector=site.sector,x=site.x,y=site.y,z=site.z} then
       store.sites[#store.sites+1]=site
     end
@@ -246,18 +254,29 @@ local function show()
   local s=store.hellion
   if not s then return end
   local sys=engineering(s)
-  local status=("%s | Fuel %.1f | Kits %d | Wrecks %d | Generator %s"):format(s.outcome,s.fuel,s.kits,s.wrecks,s.generator and "ON" or "OFF")
-  status=status..(" | Heat %.0f | Priority %s | Reactor %.0f | Cooling %.0f | Life support %.0f | Battery health %.0f"):format(s.heat,s.priority,sys.reactor,sys.cooling,sys.life_support,sys.battery)
-  status=status..(" | Bypass %ds"):format(s.bypass)
-  if store.crew then status=status.." | Crew "..store.crew.name..": "..store.crew.status end
-  if store.derelict then local d=store.derelict; status=status..(" | Derelict %s: stability %d, caches %d"):format(d.outcome,d.stability,d.caches) end
+  -- Only what matters now: the panel has to be read in flight.
+  local lines={("Fuel %.1f, kits %d%s"):format(s.fuel,s.kits,s.outcome=="active" and ", wrecks "..s.wrecks or "")}
+  if s.outcome=="lost" then lines[1]="LIFE SUPPORT FAILED. Ctrl+J: try again" end
+  if store.campaign and store.campaign.night then lines[#lines+1]=("Dawn in %d s"):format(store.campaign.night) end
+  if not s.generator then lines[#lines+1]="Generator off" end
+  if s.heat>=40 then lines[#lines+1]=("Heat %.0f (damage from 70)"):format(s.heat) end
+  if s.priority~="life_support" then lines[#lines+1]="Power goes to cooling first" end
+  if s.bypass>0 then lines[#lines+1]=("Bypass %d s"):format(s.bypass) end
+  for _,name in ipairs({"reactor","cooling","life_support","battery"}) do
+    if sys[name]<99.5 then lines[#lines+1]=("%s at %.0f%%"):format(name:gsub("_"," "),sys[name]) end
+  end
+  if store.derelict and store.derelict.outcome=="exposed" then
+    lines[#lines+1]=("Derelict: stability %d, caches %d"):format(store.derelict.stability,store.derelict.caches)
+  end
+  if store.crew then lines[#lines+1]="Crew "..store.crew.name..": "..store.crew.status end
+  local status=table.concat(lines,"\n")
   local set={oxygen={value=s.oxygen},battery={value=s.battery},hull={value=s.hull},status={text=status}}
   if not game.panel_set{id="hellion",set=set} then
-    game.panel{id="hellion",title="Emergency life support",anchor="top_right",x=24,y=370,width=300,content={
+    game.panel{id="hellion",title="Emergency life support",anchor="top_right",x=24,y=70,width=300,content={
       {type="bar",id="oxygen",text="Oxygen",value=s.oxygen,max=100},
       {type="bar",id="battery",text="Battery",value=s.battery,max=100},
       {type="bar",id="hull",text="Hull",value=s.hull,max=100},
-      {type="text",id="status",text=status},{type="text",text="Ctrl+H: engineering controls"}}}
+      {type="text",id="status",text=status},{type="text",text="Ctrl+H engineering, Ctrl+J campaign",color="dim"}}}
   end
 end
 local function controls()
