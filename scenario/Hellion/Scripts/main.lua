@@ -677,7 +677,8 @@ local function campaign_tick()
   c.chapter=c.chapter+1; c.night=nil
   if c.chapter>#CHAPTERS then
     c.mission=nil; c.checkpoint=nil; s.outcome="rescued"
-    game.victory("Dawn. Your ship held, your station held, and so did you. Hellion is survivable.")
+    local ok,why=game.victory("Dawn. Your ship held, your station held, and so did you. Hellion is survivable.")
+    if not ok then print("Hellion victory refused: "..tostring(why)); game.message("CAMPAIGN: complete. Hellion is survivable.","mission") end
     return
   end
   campaign_mission()

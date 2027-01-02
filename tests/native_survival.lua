@@ -43,7 +43,7 @@ game={
  window=function(t) assert(t.pause==false); click=t.on_action end,
  window_set=function(t) assert((t.id=='icarus_controls' or t.id=='crew_controls') and t.set.status); return true end,
  window_close=function() end,
- victory=function() victories=victories+1 end
+ victory=function() victories=victories+1; return true end
 }
 dofile("scenario/Hellion/Scripts/main.lua")
 start(); open()
