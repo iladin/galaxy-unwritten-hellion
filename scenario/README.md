@@ -2,7 +2,7 @@
 
 Uses the format-2 scenario manifest, start event, persistent store, timers, panels, windows and hotkeys demonstrated by Squadron Space CEO (90646e4). Ctrl+H opens engineering controls. Oxygen, hull, fuel and battery are scenario-local values, not actual game ship properties. Salvage caches are abstract button actions; loss freezes the survival model rather than destroying the ship. The real-time model intentionally differs from the Python ten-second action turns.
 
-CI checks Lua with a mocked game API and produces a candidate ZIP. Neither the start-data override nor the native runtime has been validated in the installed game. Do not treat the artifact as a verified release. Lab validation must use an isolated ModKit session and preserve personal saves.
+CI checks Lua with a mocked game API and produces a candidate ZIP. An isolated ModKit session in the real game (1.1.4, version 0.3.0, 2027-01-02) passed: the manifest validates, the scenario starts in its Wayfarer, the engineering, infrastructure, derelict and crew windows open, a second ship repairs a system and transfers oxygen, the telemetry file is written, salvage and mining events are handled, and Icarus loss and victory work from injected states. Not yet tested there: a person playing, real docking, mining, salvage and undocking, station modules, loading a save, and balance. Do not treat the artifact as a verified release. Lab validation must use an isolated ModKit session and preserve personal saves.
 
 ## Icarus Station: Periapsis
 
