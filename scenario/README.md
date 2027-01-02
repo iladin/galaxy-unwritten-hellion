@@ -24,3 +24,12 @@ Field maintenance: Ctrl+H emergency shutdown cuts fuel consumption and generator
 Derelict expeditions (Ctrl+D): arm, open a native salvage container while undocked, and recover up to three simulated caches. Each cache costs 12 stability; exposure costs two stability per second and causes persistent dust wear. Escape 3 km or leave the sector to bank one kit and four fuel per cache. Collapse loses unbanked supplies and inflicts 20 simulated hull damage. Expedition state persists. Native wreck identity and physical destruction are not modeled; the first salvage event anchors the hazard at the player's position.
 
 Survival infrastructure (Ctrl+E): safely retreat from mining to bank ore; emergency salvage and escaped derelicts yield components. Dock at an existing native station to construct persistent local refinery, workshop, oxygen and power modules. Refining and refills consume fuel; fabrication consumes metal and components. Construction is simulated and immediate, not native station geometry. No passive production or free supplies. Modules persist per sector and station ID.
+
+## Crew and telemetry
+Both are optional, and both can be switched off on the game's Mods page.
+
+Crew support (Ctrl+K): assign the nearest of your other ships and choose its duty. It helps only while it is alive, undocked, above 25% hull and within 3 km of you. Life support transfer moves 0.3 oxygen per second to your ship, or to the Icarus expedition while one runs, for 0.05 fuel. Damage control repairs the weakest subsystem up to 60% for one component per 20 points. Hellion never orders the ship: fly it with the map's follow order, an AI companion, or a [Squadron](https://github.com/iladin/galaxy-unwritten-squadron) pilot. Without a second ship nothing changes.
+
+Companion notes: with `game.ai_note`, companions can read the current alarms and the crew ship's duty as information. Squadron's own pilots do not read these notes yet, so they fly the crew ship but do not talk about it.
+
+Telemetry: every two seconds the scenario writes `Saved/ModData/iladin.hellion.json`, on this computer only. Its first part is export schema 1 of [Telemetry](https://github.com/iladin/galaxy-unwritten-telemetry), so `python telemetry.py --export-file <that file>` reads it without the separate telemetry mod, for your ship and sector. It does not list nearby ships and stations. The `hellion` part (version 1) holds the survival state: reserves, subsystems, alarms, supplies, hazards and crew. Telemetry does not show that part yet; a stream overlay can read it from the file.

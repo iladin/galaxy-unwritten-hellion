@@ -1,11 +1,11 @@
 {
   "id": "iladin.hellion",
   "name": "Hellion: Emergency Awakening",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "Daniel",
   "description": "Restore a failing spacecraft before life support runs out.",
   "format": 2,
-  "game_version": "1.1.0",
+  "game_version": "1.1.4",
   "tags": [
     "Scenario",
     "Scripts"

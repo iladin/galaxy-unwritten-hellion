@@ -1,0 +1,5 @@
+[
+  { "type": "heading", "name": "Crew and telemetry" },
+  { "id": "companion_notes", "type": "toggle", "name": "Tell AI companions about survival alarms", "tip": "Companions read the simulated ship's alarms and the crew ship's duty. It gives them no orders.", "default": true },
+  { "id": "telemetry", "type": "toggle", "name": "Write a telemetry data file", "tip": "Every two seconds, on this computer only, for the Telemetry dashboard or a stream overlay.", "default": true }
+]

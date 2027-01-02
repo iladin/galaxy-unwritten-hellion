@@ -212,6 +212,7 @@ local function show()
   local status=("%s | Fuel %.1f | Kits %d | Wrecks %d | Generator %s"):format(s.outcome,s.fuel,s.kits,s.wrecks,s.generator and "ON" or "OFF")
   status=status..(" | Heat %.0f | Priority %s | Reactor %.0f | Cooling %.0f | Life support %.0f | Battery health %.0f"):format(s.heat,s.priority,sys.reactor,sys.cooling,sys.life_support,sys.battery)
   status=status..(" | Bypass %ds"):format(s.bypass)
+  if store.crew then status=status.." | Crew "..store.crew.name..": "..store.crew.status end
   if store.derelict then local d=store.derelict; status=status..(" | Derelict %s: stability %d, caches %d"):format(d.outcome,d.stability,d.caches) end
   local set={oxygen={value=s.oxygen},battery={value=s.battery},hull={value=s.hull},status={text=status}}
   if not game.panel_set{id="hellion",set=set} then
@@ -358,13 +359,186 @@ local function economy_controls()
       game.window_close("economy_controls"); economy_controls()
     end}
 end
+-- Optional crew and telemetry. A crew ship is one of the player's own ships, flown by the game,
+-- an AI companion or a Squadron pilot. It is never ordered from here: whoever leads it keeps it.
+local CREW_KM=3
+local DUTIES={life_support="life support transfer",damage_control="damage control"}
+local function crew_find(id)
+  for _,ship in ipairs(game.fleet()) do
+    if ship.id==id and not ship.flown then return ship end
+  end
+end
+-- Returns whether the assigned ship can help now, and the word for the HUD, notes and export.
+local function crew_ready(c)
+  local ship=crew_find(c.ship)
+  local p=game.ship_info("player")
+  if not ship then return false,"lost" end
+  if not p or not p.live then return false,"waiting" end
+  if ship.sector~=p.sector then return false,"in another sector" end
+  local info=game.ship_info(c.ship)   -- game.fleet does not say where a ship is docked
+  if info and info.docked_at then return false,"docked" end
+  if ship.hull<25 then return false,"too damaged" end
+  local d=game.distance({ship=c.ship})
+  if not d or not d.km then return false,"out of range" end
+  c.km=d.km
+  if d.km>CREW_KM then return false,"out of range" end
+  return true,"in range"
+end
+local function crew_assign()
+  local near
+  for _,ship in ipairs(game.fleet()) do
+    if not ship.flown and not ship.builder then
+      local d=game.distance({ship=ship.id})
+      if d and d.km and (not near or d.km<near.km) then near={ship=ship.id,name=ship.name,km=d.km} end
+    end
+  end
+  if not near then
+    game.message("CREW: none of your other ships is in this sector.","mission"); return
+  end
+  store.crew={ship=near.ship,name=near.name,duty="life_support",km=near.km,status="assigned"}
+  game.message("CREW: "..near.name.." assigned. It helps within "..CREW_KM.." km of you.","mission")
+end
+-- Transfers cost the survival supplies they move; nothing is made from nothing.
+local function crew_tick()
+  local c,s=store.crew,store.hellion
+  if not c or not s then return end
+  local ready,status=crew_ready(c)
+  if status=="lost" then
+    store.crew=nil
+    game.message("CREW: contact with "..c.name.." lost.","warning"); return
+  end
+  c.status=status
+  if not ready or s.outcome=="lost" then return end
+  local sys=engineering(s)
+  if c.duty=="life_support" then
+    local icarus=store.icarus and store.icarus.outcome=="active" and store.icarus or nil
+    local target=icarus or s
+    if (icarus or s.outcome=="active") and target.oxygen<100 and s.fuel>=0.05 then
+      s.fuel=s.fuel-0.05; target.oxygen=clamp(target.oxygen+0.3); c.status="transferring oxygen"
+    end
+  elseif c.duty=="damage_control" then
+    local worst
+    for _,name in ipairs({"reactor","cooling","life_support","battery"}) do
+      if sys[name]<60 and (not worst or sys[name]<sys[worst]) then worst=name end
+    end
+    if worst then
+      if (c.parts or 0)<=0 then
+        local e=economy()
+        if e.components<1 then c.status="out of components"; return end
+        e.components=e.components-1; c.parts=20
+      end
+      sys[worst]=math.min(60,sys[worst]+0.25); c.parts=c.parts-0.25
+      c.status="repairing "..worst:gsub("_"," ")
+    end
+  end
+end
+local function crew_text()
+  local c=store.crew
+  if not c then return "No crew ship assigned" end
+  return ("%s | %s | %s | %.1f km"):format(c.name,DUTIES[c.duty],c.status,c.km or 0)
+end
+local function crew_controls()
+  game.window{id="crew_controls",title="Crew support",width=460,pause=false,content={
+    {type="text",text="One of your other ships can support you while it stays within "..CREW_KM.." km. Fly it with an AI companion, Squadron or the map's follow order."},
+    {type="text",id="status",text=crew_text()},
+    {type="button",id="assign",text="Assign the nearest ship"},
+    {type="button",id="life_support",text="Duty: life support transfer (uses fuel)"},
+    {type="button",id="damage_control",text="Duty: damage control to 60% (1 component per 20)"},
+    {type="button",id="release",text="Release the crew ship"},
+    {type="button",id="close",text="Close"}},
+    on_action=function(ev)
+      if ev.id=="close" then game.window_close("crew_controls"); return end
+      if ev.id=="assign" then crew_assign()
+      elseif ev.id=="release" then store.crew=nil
+      elseif DUTIES[ev.id] and store.crew then store.crew.duty=ev.id end
+      game.window_set{id="crew_controls",set={status={text=crew_text()}}}
+    end}
+end
+local function alarms()
+  local s=store.hellion
+  local out={}
+  if s.outcome=="lost" then return "life support failed" end
+  if s.outcome=="active" then
+    if s.oxygen<20 then out[#out+1]="oxygen low" end
+    if s.battery<10 then out[#out+1]="battery low" end
+    if s.generator and s.fuel<=0 then out[#out+1]="generator out of fuel" end
+  end
+  if s.heat>=70 then out[#out+1]="overheating" end
+  for _,name in ipairs({"reactor","cooling","life_support","battery"}) do
+    if s.systems[name]<50 then out[#out+1]=name:gsub("_"," ").." damaged" end
+  end
+  if store.icarus and store.icarus.outcome=="active" then out[#out+1]="Icarus thermal exposure: "..store.icarus.warning end
+  if store.mining and store.mining.outcome=="exposed" then out[#out+1]="mining dust: retreat 3 km" end
+  if store.derelict and store.derelict.outcome=="exposed" then out[#out+1]="derelict unstable: retreat 3 km" end
+  return #out>0 and table.concat(out,"; ") or "none"
+end
+-- What AI companions read as a mod's information. Words, not numbers, so it changes only when something does.
+local last_note
+local function crew_note()
+  local text
+  if game.setting("companion_notes") and store.hellion then
+    engineering(store.hellion)
+    local c=store.crew
+    text="Hellion survival layer (simulated, not the real hull). Alarms: "..alarms().."."
+    if c then text=text.." Crew ship "..c.name.." is on "..DUTIES[c.duty].." and helps only within "..CREW_KM.." km of the player's ship: "..c.status.."." end
+    text=text:sub(1,400)
+  end
+  if text==last_note then return end
+  if game.ai_note{key="hellion",text=text} then last_note=text end
+end
+-- The first part is the Telemetry project's export schema 1, so telemetry.py --export-file reads it as it is.
+local function telemetry_snapshot()
+  local s=store.hellion
+  local sys=engineering(s)
+  local data={schema=1,game_time=game.time(),credits=game.credits()}
+  local p=game.ship_info("player")
+  if p then
+    data.ship={id=p.id,name=p.name,class=p.class,owner=p.owner,hull=p.hull,shield=p.shield,
+      x=p.x,y=p.y,z=p.z,sector=p.sector,speed=p.speed,docked_at=p.docked_at}
+    local dock=p.docked_at and game.station(p.docked_at)
+    data.ship.docked_name=dock and dock.name
+    local sector=game.sector(p.sector)
+    data.sector=sector and {id=sector.id,name=sector.name,owner=sector.owner}
+  end
+  local e,c=economy(),store.crew
+  local i,m,d=store.icarus,store.mining,store.derelict
+  data.hellion={version=1,outcome=s.outcome,seconds=s.seconds,alarms=alarms(),
+    oxygen=s.oxygen,battery=s.battery,fuel=s.fuel,hull=s.hull,heat=s.heat,kits=s.kits,
+    generator=s.generator,priority=s.priority,bypass=s.bypass,
+    systems={reactor=sys.reactor,cooling=sys.cooling,life_support=sys.life_support,battery=sys.battery},
+    economy={ore=e.ore,metal=e.metal,components=e.components},
+    icarus=i and {outcome=i.outcome,warning=i.warning,heat=i.heat,power=i.power,oxygen=i.oxygen,samples=i.samples},
+    mining=m and {outcome=m.outcome,dust=m.dust,ore=m.ore},
+    derelict=d and {outcome=d.outcome,stability=d.stability,caches=d.caches},
+    crew=c and {ship=c.ship,name=c.name,duty=c.duty,status=c.status,km=c.km}}
+  return data
+end
+local export_problem
+local function telemetry_write()
+  if not store.hellion or not game.setting("telemetry") then return end
+  local file,why=game.export(telemetry_snapshot())
+  local problem=not file and tostring(why) or nil
+  if problem and problem~=export_problem then print("Hellion telemetry: "..problem) end
+  export_problem=problem
+end
+-- A key the player already uses is refused; say so instead of leaving the screen unreachable.
+local function key(k)
+  local ok,why=game.hotkey(k)
+  if not ok then
+    print("Hellion key refused: "..k.key.." "..tostring(why))
+    game.message(k.text..": the key "..k.key.." is already in use, so this screen has no key.","warning")
+  end
+end
+-- Global in this mod only: lets a play session (gu_modder play lua) open every screen and check its content.
+hellion_windows={engineering=controls,icarus=icarus_controls,derelict=derelict_controls,economy=economy_controls,crew=crew_controls}
 game.on("start",function()
   if not store.hellion then store.hellion=fresh(); game.message("Emergency Awakening: Ctrl+H opens engineering controls.","mission") end
-  game.hotkey{key="Ctrl+H",id="hellion_controls",text="Emergency engineering",on_press=controls}
-  game.hotkey{key="Ctrl+I",id="icarus_controls",text="Icarus expedition",on_press=icarus_controls}
-  game.hotkey{key="Ctrl+D",id="derelict_controls",text="Derelict expedition",on_press=derelict_controls}
+  key{key="Ctrl+H",id="hellion_controls",text="Emergency engineering",on_press=controls}
+  key{key="Ctrl+I",id="icarus_controls",text="Icarus expedition",on_press=icarus_controls}
+  key{key="Ctrl+D",id="derelict_controls",text="Derelict expedition",on_press=derelict_controls}
   economy()
-  game.hotkey{key="Ctrl+E",id="economy_controls",text="Survival infrastructure",on_press=economy_controls}
+  key{key="Ctrl+E",id="economy_controls",text="Survival infrastructure",on_press=economy_controls}
+  key{key="Ctrl+K",id="crew_controls",text="Crew support",on_press=crew_controls}
   local s=store.hellion
   if not s.wrecks_spawned then
     s.wrecks_spawned=0
@@ -374,7 +548,14 @@ game.on("start",function()
     if s.wrecks_spawned<2 then game.message("Some emergency wrecks could not be placed; other salvage containers can supply repairs.","log") end
   end
   show()
+  crew_note(); telemetry_write()
 end)
+game.every(1,function()
+  crew_tick()
+  crew_note()
+  game.window_set{id="crew_controls",set={status={text=crew_text()}}}
+end)
+game.every(2,telemetry_write)
 game.on("salvaged",function(ev)
   if derelict_salvage(ev) then show(); return end
   if ev.loot==false and store.hellion then
